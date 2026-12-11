@@ -1,0 +1,325 @@
+import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import type { Scene } from "@babylonjs/core/scene";
+import type { CharacterSpec, HairStyle } from "./spec";
+
+/**
+ * Articulações animáveis do boneco. Convenções (o boneco olha para +z):
+ * - body: pivô nos pés; posição y = pulo, escala = squash & stretch
+ * - legA/legB, armA/armB: rotation.x negativa = membro para frente
+ * - torso: rotation.x positiva = inclinar para frente
+ * - head: rotation.x positiva = olhar para baixo
+ * - armA fica em -x, armB em +x; rotation.z abre/levanta os braços
+ */
+export interface FigureJoints {
+  body: TransformNode;
+  legA: TransformNode;
+  legB: TransformNode;
+  torso: TransformNode;
+  armA: TransformNode;
+  armB: TransformNode;
+  head: TransformNode;
+}
+
+interface FigureMaterials {
+  skin: StandardMaterial;
+  hair: StandardMaterial;
+  shirtPrimary: StandardMaterial;
+  shirtSecondary: StandardMaterial;
+  shorts: StandardMaterial;
+  boots: StandardMaterial;
+  hands: StandardMaterial;
+  dark: StandardMaterial;
+}
+
+const GLOVES_COLOR = "#f5f5f5";
+const TORSO_HEIGHT = 0.75;
+const TORSO_BACK_TILT = Math.atan((0.225 - 0.155) / TORSO_HEIGHT);
+
+export class BlockFigure {
+  readonly root: TransformNode;
+  readonly joints: FigureJoints;
+
+  private readonly scene: Scene;
+  private readonly materials: FigureMaterials;
+  private readonly hairParts = new Map<HairStyle, Mesh[]>();
+  private readonly headStud: Mesh;
+  private readonly backTexture: DynamicTexture;
+  private readonly frontTexture: DynamicTexture;
+
+  constructor(scene: Scene, shadows: ShadowGenerator) {
+    this.scene = scene;
+    this.materials = this.createMaterials();
+    this.root = new TransformNode("figure", scene);
+
+    const body = this.node("body", this.root, 0, 0, 0);
+    this.box("hips", body, { width: 0.82, height: 0.16, depth: 0.42 }, this.materials.shorts, 0, 0.95, 0);
+
+    const legA = this.createLeg("legA", body, -0.2);
+    const legB = this.createLeg("legB", body, 0.2);
+
+    const torso = this.node("torso", body, 0, 1.03, 0);
+    this.createTorsoShape(torso);
+    const armA = this.createArm("armA", torso, -0.38);
+    const armB = this.createArm("armB", torso, 0.38);
+
+    const neck = MeshBuilder.CreateCylinder("neck", { diameter: 0.24, height: 0.06, tessellation: 16 }, scene);
+    neck.parent = torso;
+    neck.position.y = TORSO_HEIGHT + 0.03;
+    neck.material = this.materials.skin;
+
+    const head = this.node("head", torso, 0, TORSO_HEIGHT + 0.06, 0);
+    this.headStud = this.createHead(head);
+    this.createHairParts(head);
+
+    this.backTexture = this.createJerseyPlane("jerseyBack", torso, { width: 0.62, height: 0.6 }, 0.4, -0.2, 0);
+    this.frontTexture = this.createJerseyPlane("jerseyFront", torso, { width: 0.4, height: 0.4 }, 0.5, 0.19, Math.PI);
+
+    this.joints = { body, legA, legB, torso, armA, armB, head };
+
+    for (const mesh of this.root.getChildMeshes()) {
+      shadows.addShadowCaster(mesh, false);
+    }
+  }
+
+  applySpec(spec: CharacterSpec): void {
+    const m = this.materials;
+    m.skin.diffuseColor = Color3.FromHexString(spec.skinColor);
+    m.hair.diffuseColor = Color3.FromHexString(spec.hair.color);
+    m.shirtPrimary.diffuseColor = Color3.FromHexString(spec.shirt.primary);
+    m.shirtSecondary.diffuseColor = Color3.FromHexString(spec.shirt.secondary);
+    m.shorts.diffuseColor = Color3.FromHexString(spec.shortsColor);
+    m.boots.diffuseColor = Color3.FromHexString(spec.bootsColor);
+    m.hands.diffuseColor = Color3.FromHexString(spec.gloves ? GLOVES_COLOR : spec.skinColor);
+
+    for (const [style, parts] of this.hairParts) {
+      for (const part of parts) part.setEnabled(style === spec.hair.style);
+    }
+    this.headStud.setEnabled(spec.hair.style === "careca");
+
+    this.drawJersey(spec);
+  }
+
+  dispose(): void {
+    this.root.dispose(false, true);
+    this.backTexture.dispose();
+    this.frontTexture.dispose();
+  }
+
+  // ---------------------------------------------------------------- partes
+
+  private createLeg(name: string, parent: TransformNode, x: number): TransformNode {
+    const hip = this.node(name, parent, x, 0.9, 0);
+    this.box(`${name}-leg`, hip, { width: 0.36, height: 0.76, depth: 0.4 }, this.materials.shorts, 0, -0.42, 0);
+    this.box(`${name}-boot`, hip, { width: 0.38, height: 0.1, depth: 0.48 }, this.materials.boots, 0, -0.85, 0.04);
+    return hip;
+  }
+
+  /** Tronco em forma de pirâmide truncada achatada, como o de um boneco de blocos. */
+  private createTorsoShape(torso: TransformNode): void {
+    const shape = MeshBuilder.CreateCylinder(
+      "torso-shape",
+      { diameterBottom: 0.9 * Math.SQRT2, diameterTop: 0.62 * Math.SQRT2, height: TORSO_HEIGHT, tessellation: 4 },
+      this.scene,
+    );
+    shape.rotation.y = Math.PI / 4;
+    shape.bakeCurrentTransformIntoVertices();
+    shape.scaling.z = 0.5;
+    shape.bakeCurrentTransformIntoVertices();
+    shape.convertToFlatShadedMesh();
+    shape.parent = torso;
+    shape.position.y = TORSO_HEIGHT / 2;
+    shape.material = this.materials.shirtPrimary;
+  }
+
+  private createArm(name: string, torso: TransformNode, x: number): TransformNode {
+    const shoulder = this.node(name, torso, x, 0.62, 0);
+    const sleeve = MeshBuilder.CreateCylinder(`${name}-sleeve`, { diameter: 0.2, height: 0.52, tessellation: 16 }, this.scene);
+    sleeve.parent = shoulder;
+    sleeve.position.y = -0.22;
+    sleeve.material = this.materials.shirtSecondary;
+
+    const hand = MeshBuilder.CreateCylinder(`${name}-hand`, { diameter: 0.17, height: 0.12, tessellation: 16 }, this.scene);
+    hand.parent = shoulder;
+    hand.position.set(0, -0.52, 0.03);
+    hand.rotation.x = Math.PI / 2;
+    hand.material = this.materials.hands;
+    return shoulder;
+  }
+
+  /** Cabeça cilíndrica com pino no topo, olhos e sorriso. Retorna o pino. */
+  private createHead(head: TransformNode): Mesh {
+    const skull = MeshBuilder.CreateCylinder("head-shape", { diameter: 0.52, height: 0.44, tessellation: 24 }, this.scene);
+    skull.parent = head;
+    skull.position.y = 0.23;
+    skull.material = this.materials.skin;
+
+    const stud = MeshBuilder.CreateCylinder("head-stud", { diameter: 0.3, height: 0.1, tessellation: 20 }, this.scene);
+    stud.parent = head;
+    stud.position.y = 0.5;
+    stud.material = this.materials.skin;
+
+    for (const x of [-0.1, 0.1]) {
+      const eye = MeshBuilder.CreateSphere("eye", { diameter: 0.075, segments: 8 }, this.scene);
+      eye.parent = head;
+      eye.position.set(x, 0.28, 0.245);
+      eye.material = this.materials.dark;
+    }
+
+    const smilePath: Vector3[] = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 5 - 1;
+      const x = 0.09 * t;
+      smilePath.push(new Vector3(x, 0.15 + 0.035 * t * t, Math.sqrt(0.26 * 0.26 - x * x) + 0.003));
+    }
+    const smile = MeshBuilder.CreateTube("smile", { path: smilePath, radius: 0.012, tessellation: 6, cap: Mesh.CAP_ALL }, this.scene);
+    smile.parent = head;
+    smile.material = this.materials.dark;
+
+    return stud;
+  }
+
+  private createHairParts(head: TransformNode): void {
+    const hair = this.materials.hair;
+    const cap = (name: string): Mesh => {
+      const mesh = MeshBuilder.CreateSphere(name, { diameter: 0.58, segments: 16 }, this.scene);
+      mesh.parent = head;
+      mesh.position.y = 0.4;
+      mesh.scaling.y = 0.5;
+      mesh.material = hair;
+      return mesh;
+    };
+
+    this.hairParts.set("careca", []);
+    this.hairParts.set("curto", [cap("hair-short")]);
+    this.hairParts.set("moicano", [
+      this.box("hair-mohawk", head, { width: 0.1, height: 0.22, depth: 0.52 }, hair, 0, 0.52, 0),
+    ]);
+    this.hairParts.set("longo", [
+      cap("hair-long-cap"),
+      this.box("hair-long-back", head, { width: 0.56, height: 0.42, depth: 0.14 }, hair, 0, 0.22, -0.2),
+    ]);
+
+    const crown = MeshBuilder.CreateCylinder("cap-crown", { diameter: 0.56, height: 0.14, tessellation: 24 }, this.scene);
+    crown.parent = head;
+    crown.position.y = 0.46;
+    crown.material = hair;
+    this.hairParts.set("bone", [
+      crown,
+      this.box("cap-brim", head, { width: 0.42, height: 0.03, depth: 0.24 }, hair, 0, 0.4, 0.33),
+    ]);
+  }
+
+  /** Plano com textura dinâmica para nome/número. rotationY = PI vira o plano para frente. */
+  private createJerseyPlane(
+    name: string,
+    torso: TransformNode,
+    size: { width: number; height: number },
+    y: number,
+    z: number,
+    rotationY: number,
+  ): DynamicTexture {
+    const texture = new DynamicTexture(`${name}-tex`, { width: 256, height: 256 }, this.scene, true);
+    texture.hasAlpha = true;
+
+    const material = new StandardMaterial(`${name}-mat`, this.scene);
+    material.diffuseTexture = texture;
+    material.useAlphaFromDiffuseTexture = true;
+    material.specularColor = new Color3(0.2, 0.2, 0.2);
+
+    const plane = MeshBuilder.CreatePlane(name, size, this.scene);
+    plane.parent = torso;
+    plane.position.set(0, y, z);
+    plane.rotation.set(TORSO_BACK_TILT, rotationY, 0);
+    plane.material = material;
+    return texture;
+  }
+
+  private drawJersey(spec: CharacterSpec): void {
+    const ink = contrastInk(spec.shirt.primary);
+    const outline = ink === "#ffffff" ? "#00000088" : "#ffffff88";
+    const number = String(spec.number);
+
+    const back = this.backTexture.getContext() as CanvasRenderingContext2D;
+    back.clearRect(0, 0, 256, 256);
+    back.textAlign = "center";
+    back.textBaseline = "middle";
+    back.fillStyle = ink;
+    back.strokeStyle = outline;
+    back.lineWidth = 4;
+    back.font = "bold 34px 'Arial Black', Arial, sans-serif";
+    back.fillText(spec.name, 128, 34, 236);
+    back.font = "bold 160px 'Arial Black', Arial, sans-serif";
+    back.strokeText(number, 128, 150, 236);
+    back.fillText(number, 128, 150, 236);
+    this.backTexture.update();
+
+    const front = this.frontTexture.getContext() as CanvasRenderingContext2D;
+    front.clearRect(0, 0, 256, 256);
+    front.textAlign = "center";
+    front.textBaseline = "middle";
+    front.fillStyle = ink;
+    front.font = "bold 110px 'Arial Black', Arial, sans-serif";
+    front.fillText(number, 128, 128, 220);
+    this.frontTexture.update();
+  }
+
+  // ---------------------------------------------------------------- utilitários
+
+  private createMaterials(): FigureMaterials {
+    const plastic = (name: string): StandardMaterial => {
+      const material = new StandardMaterial(name, this.scene);
+      material.specularColor = new Color3(0.35, 0.35, 0.35);
+      material.specularPower = 48;
+      return material;
+    };
+    const dark = plastic("dark");
+    dark.diffuseColor = Color3.FromHexString("#1b1b1b");
+    return {
+      skin: plastic("skin"),
+      hair: plastic("hair"),
+      shirtPrimary: plastic("shirtPrimary"),
+      shirtSecondary: plastic("shirtSecondary"),
+      shorts: plastic("shorts"),
+      boots: plastic("boots"),
+      hands: plastic("hands"),
+      dark,
+    };
+  }
+
+  private node(name: string, parent: TransformNode, x: number, y: number, z: number): TransformNode {
+    const node = new TransformNode(name, this.scene);
+    node.parent = parent;
+    node.position.set(x, y, z);
+    return node;
+  }
+
+  private box(
+    name: string,
+    parent: TransformNode,
+    size: { width: number; height: number; depth: number },
+    material: StandardMaterial,
+    x: number,
+    y: number,
+    z: number,
+  ): Mesh {
+    const mesh = MeshBuilder.CreateBox(name, size, this.scene);
+    mesh.parent = parent;
+    mesh.position.set(x, y, z);
+    mesh.material = material;
+    return mesh;
+  }
+}
+
+/** Escolhe tinta branca ou preta conforme a luminância da camisa. */
+function contrastInk(hex: string): string {
+  const c = Color3.FromHexString(hex);
+  const luminance = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  return luminance > 0.55 ? "#1b1b1b" : "#ffffff";
+}

@@ -1,0 +1,238 @@
+import { ANIMATIONS, ANIMATION_LABELS, type AnimationName } from "../animation/RubberAnimator";
+import {
+  HAIR_STYLES,
+  HAIR_STYLE_LABELS,
+  NAME_MAX_LENGTH,
+  NUMBER_MAX,
+  NUMBER_MIN,
+  PALETTES,
+  clampNumber,
+  sanitizeName,
+  type CharacterSpec,
+} from "../character/spec";
+
+export interface BuilderPanelEvents {
+  onChange(spec: CharacterSpec): void;
+  onAnimate(animation: AnimationName): void;
+  onRandom(): CharacterSpec;
+  onSave(spec: CharacterSpec): boolean;
+  onLoad(): CharacterSpec | null;
+}
+
+/**
+ * Painel de montagem em HTML (fora do canvas): alvos de toque grandes,
+ * rolagem nativa e campos de texto do sistema funcionam melhor no iPad.
+ */
+export class BuilderPanel {
+  private spec: CharacterSpec;
+  private readonly refreshers: Array<() => void> = [];
+  private readonly status: HTMLElement;
+  private readonly animationButtons = new Map<AnimationName, HTMLButtonElement>();
+
+  constructor(
+    private readonly root: HTMLElement,
+    initial: CharacterSpec,
+    private readonly events: BuilderPanelEvents,
+  ) {
+    this.spec = structuredClone(initial);
+    root.replaceChildren();
+
+    root.append(el("h1", "panel-title", "Monte seu jogador"));
+
+    const identity = this.section("Camisa");
+    identity.append(this.nameAndNumber());
+    identity.append(this.swatches("Cor principal", PALETTES.kit, (s) => s.shirt.primary, (s, c) => (s.shirt.primary = c)));
+    identity.append(this.swatches("Mangas", PALETTES.kit, (s) => s.shirt.secondary, (s, c) => (s.shirt.secondary = c)));
+
+    const look = this.section("Visual");
+    look.append(this.swatches("Pele", PALETTES.skin, (s) => s.skinColor, (s, c) => (s.skinColor = c)));
+    look.append(this.hairStyles());
+    look.append(this.swatches("Cor do cabelo", PALETTES.hair, (s) => s.hair.color, (s, c) => (s.hair.color = c)));
+
+    const kit = this.section("Uniforme");
+    kit.append(this.swatches("Calção", PALETTES.kit, (s) => s.shortsColor, (s, c) => (s.shortsColor = c)));
+    kit.append(this.swatches("Chuteira", PALETTES.kit, (s) => s.bootsColor, (s, c) => (s.bootsColor = c)));
+    kit.append(this.glovesToggle());
+
+    const moves = this.section("Animações");
+    moves.append(this.animationRow());
+
+    const actions = el("div", "panel-actions");
+    actions.append(
+      button("🎲 Aleatório", "action", () => this.replaceSpec(this.events.onRandom())),
+      button("💾 Salvar", "action", () =>
+        this.showStatus(this.events.onSave(this.spec) ? "Jogador salvo!" : "Não foi possível salvar."),
+      ),
+      button("📂 Carregar", "action", () => {
+        const loaded = this.events.onLoad();
+        if (loaded) {
+          this.replaceSpec(loaded);
+          this.showStatus("Jogador carregado!");
+        } else {
+          this.showStatus("Nenhum jogador salvo.");
+        }
+      }),
+    );
+    root.append(actions);
+
+    this.status = el("p", "panel-status", "");
+    this.status.setAttribute("role", "status");
+    root.append(this.status);
+
+    this.refreshAll();
+  }
+
+  setActiveAnimation(animation: AnimationName): void {
+    for (const [name, btn] of this.animationButtons) {
+      btn.classList.toggle("is-active", name === animation);
+    }
+  }
+
+  // ---------------------------------------------------------------- estado
+
+  private update(mutate: (spec: CharacterSpec) => void): void {
+    mutate(this.spec);
+    this.refreshAll();
+    this.events.onChange(structuredClone(this.spec));
+  }
+
+  private replaceSpec(spec: CharacterSpec): void {
+    this.update((s) => Object.assign(s, structuredClone(spec)));
+  }
+
+  private refreshAll(): void {
+    for (const refresh of this.refreshers) refresh();
+  }
+
+  private showStatus(message: string): void {
+    this.status.textContent = message;
+  }
+
+  // ---------------------------------------------------------------- blocos de UI
+
+  private section(title: string): HTMLElement {
+    const section = el("section", "panel-section");
+    section.append(el("h2", "section-title", title));
+    this.root.append(section);
+    return section;
+  }
+
+  private nameAndNumber(): HTMLElement {
+    const row = el("div", "field-row");
+
+    const name = document.createElement("input");
+    name.type = "text";
+    name.maxLength = NAME_MAX_LENGTH;
+    name.autocapitalize = "characters";
+    name.spellcheck = false;
+    name.className = "text-input";
+    name.setAttribute("aria-label", "Nome na camisa");
+    name.addEventListener("input", () => this.update((s) => (s.name = sanitizeName(name.value))));
+
+    const number = document.createElement("input");
+    number.type = "number";
+    number.inputMode = "numeric";
+    number.min = String(NUMBER_MIN);
+    number.max = String(NUMBER_MAX);
+    number.className = "text-input number-input";
+    number.setAttribute("aria-label", "Número da camisa");
+    number.addEventListener("change", () => this.update((s) => (s.number = clampNumber(Number(number.value)))));
+
+    this.refreshers.push(() => {
+      if (document.activeElement !== name) name.value = this.spec.name;
+      if (document.activeElement !== number) number.value = String(this.spec.number);
+    });
+
+    row.append(labelled("Nome", name), labelled("Nº", number));
+    return row;
+  }
+
+  private swatches(
+    label: string,
+    colors: readonly string[],
+    get: (s: CharacterSpec) => string,
+    set: (s: CharacterSpec, color: string) => void,
+  ): HTMLElement {
+    const group = el("div", "option-group");
+    group.append(el("span", "option-label", label));
+    const row = el("div", "swatch-row");
+    row.setAttribute("role", "radiogroup");
+    row.setAttribute("aria-label", label);
+
+    const buttons = colors.map((color) => {
+      const btn = button("", "swatch", () => this.update((s) => set(s, color)));
+      btn.style.setProperty("--swatch", color);
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-label", `${label} ${color}`);
+      return btn;
+    });
+    row.append(...buttons);
+    group.append(row);
+
+    this.refreshers.push(() => {
+      const current = get(this.spec).toLowerCase();
+      buttons.forEach((btn, i) => {
+        const selected = colors[i].toLowerCase() === current;
+        btn.classList.toggle("is-selected", selected);
+        btn.setAttribute("aria-checked", String(selected));
+      });
+    });
+    return group;
+  }
+
+  private hairStyles(): HTMLElement {
+    const group = el("div", "option-group");
+    group.append(el("span", "option-label", "Cabelo"));
+    const row = el("div", "chip-row");
+    const buttons = HAIR_STYLES.map((style) =>
+      button(HAIR_STYLE_LABELS[style], "chip", () => this.update((s) => (s.hair.style = style))),
+    );
+    row.append(...buttons);
+    group.append(row);
+    this.refreshers.push(() =>
+      buttons.forEach((btn, i) => btn.classList.toggle("is-selected", HAIR_STYLES[i] === this.spec.hair.style)),
+    );
+    return group;
+  }
+
+  private glovesToggle(): HTMLElement {
+    const btn = button("🧤 Luvas de goleiro", "chip toggle", () => this.update((s) => (s.gloves = !s.gloves)));
+    this.refreshers.push(() => {
+      btn.classList.toggle("is-selected", this.spec.gloves);
+      btn.setAttribute("aria-pressed", String(this.spec.gloves));
+    });
+    return btn;
+  }
+
+  private animationRow(): HTMLElement {
+    const row = el("div", "chip-row");
+    for (const name of ANIMATIONS) {
+      const btn = button(ANIMATION_LABELS[name], "chip", () => this.events.onAnimate(name));
+      this.animationButtons.set(name, btn);
+      row.append(btn);
+    }
+    return row;
+  }
+}
+
+// ------------------------------------------------------------------ DOM helpers
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function button(text: string, className: string, onClick: () => void): HTMLButtonElement {
+  const btn = el("button", className, text);
+  btn.type = "button";
+  btn.addEventListener("click", onClick);
+  return btn;
+}
+
+function labelled(text: string, input: HTMLInputElement): HTMLLabelElement {
+  const label = el("label", "field");
+  label.append(el("span", "option-label", text), input);
+  return label;
+}

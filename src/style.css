@@ -1,0 +1,196 @@
+:root {
+  --panel-bg: #fffdf5;
+  --ink: #1b1b1b;
+  --accent: #f2b705;
+  --accent-ink: #1b1b1b;
+  --line: #e6e0cc;
+  --radius: 14px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #8cc7fa;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#app {
+  display: flex;
+  height: 100dvh;
+  width: 100vw;
+}
+
+#render-canvas {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: block;
+  outline: none;
+  touch-action: none; /* gestos do canvas vão para a câmera, não para a página */
+}
+
+#builder-panel {
+  width: 360px;
+  height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--panel-bg);
+  border-left: 4px solid var(--accent);
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+/* Retrato (iPad em pé / celular): painel vira uma gaveta embaixo. */
+@media (orientation: portrait) {
+  #app {
+    flex-direction: column;
+  }
+  #builder-panel {
+    width: 100%;
+    height: 45dvh;
+    border-left: none;
+    border-top: 4px solid var(--accent);
+  }
+}
+
+.panel-title {
+  margin: 0 0 12px;
+  font-size: 1.4rem;
+  font-weight: 900;
+}
+
+.panel-section {
+  background: #fff;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.section-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.option-group {
+  margin-bottom: 10px;
+}
+
+.option-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #6b6450;
+  margin-bottom: 6px;
+}
+
+.swatch-row,
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: var(--swatch);
+  box-shadow: 0 0 0 2px var(--line);
+  transition: transform 0.12s;
+}
+
+.swatch.is-selected {
+  box-shadow: 0 0 0 3px var(--ink);
+  transform: scale(1.1);
+}
+
+.chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+  background: #fff;
+  font-weight: 700;
+}
+
+.chip.is-selected,
+.chip.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.chip:active,
+.action:active,
+.swatch:active {
+  transform: scale(0.94);
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 80px;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.field {
+  display: block;
+}
+
+.text-input {
+  width: 100%;
+  min-height: 44px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 16px; /* evita o zoom automático do Safari ao focar */
+  font-weight: 800;
+  text-transform: uppercase;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.panel-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.action {
+  min-height: 48px;
+  border: none;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 800;
+}
+
+.panel-status {
+  min-height: 1.2em;
+  margin: 10px 0 0;
+  font-weight: 700;
+  text-align: center;
+}

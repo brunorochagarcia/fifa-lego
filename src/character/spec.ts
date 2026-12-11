@@ -1,0 +1,118 @@
+/**
+ * Descrição de dados de um boneco. É o formato que será salvo localmente
+ * e, nos próximos marcos, o formato de cada jogador de um time.
+ */
+
+export const HAIR_STYLES = ["careca", "curto", "moicano", "longo", "bone"] as const;
+export type HairStyle = (typeof HAIR_STYLES)[number];
+
+export const HAIR_STYLE_LABELS: Record<HairStyle, string> = {
+  careca: "Careca",
+  curto: "Curto",
+  moicano: "Moicano",
+  longo: "Longo",
+  bone: "Boné",
+};
+
+export interface CharacterSpec {
+  version: 1;
+  name: string;
+  number: number;
+  skinColor: string;
+  hair: { style: HairStyle; color: string };
+  shirt: { primary: string; secondary: string };
+  shortsColor: string;
+  bootsColor: string;
+  gloves: boolean;
+}
+
+export const NAME_MAX_LENGTH = 12;
+export const NUMBER_MIN = 0;
+export const NUMBER_MAX = 99;
+
+export const PALETTES = {
+  skin: ["#f6d7b0", "#eab98b", "#d19a6a", "#a86b3c", "#7a4a26", "#4b2c17", "#ffd23f"],
+  hair: ["#1b1b1b", "#4a2c17", "#8b5a2b", "#d8a84e", "#f2e2a0", "#c8462c", "#e9e9e9", "#2d6cdf"],
+  kit: [
+    "#ffffff", "#1b1b1b", "#d62828", "#f77f00", "#fcbf49", "#2a9d3f",
+    "#1d4ed8", "#38bdf8", "#7c3aed", "#ec4899", "#7f1d1d", "#0f2a5f",
+  ],
+} as const;
+
+export const DEFAULT_CHARACTER: CharacterSpec = {
+  version: 1,
+  name: "CRAQUE",
+  number: 10,
+  skinColor: "#ffd23f",
+  hair: { style: "curto", color: "#4a2c17" },
+  shirt: { primary: "#fcbf49", secondary: "#2a9d3f" },
+  shortsColor: "#1d4ed8",
+  bootsColor: "#1b1b1b",
+  gloves: false,
+};
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+function pick<T>(items: readonly T[]): T {
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+export function randomCharacter(): CharacterSpec {
+  return {
+    version: 1,
+    name: pick(["CRAQUE", "FOGUETE", "MURALHA", "TROVÃO", "RAIO", "PAREDÃO"]),
+    number: 1 + Math.floor(Math.random() * 30),
+    skinColor: pick(PALETTES.skin),
+    hair: { style: pick(HAIR_STYLES), color: pick(PALETTES.hair) },
+    shirt: { primary: pick(PALETTES.kit), secondary: pick(PALETTES.kit) },
+    shortsColor: pick(PALETTES.kit),
+    bootsColor: pick(PALETTES.kit),
+    gloves: Math.random() < 0.15,
+  };
+}
+
+/** Normaliza o nome: maiúsculas, sem caracteres de controle, tamanho limitado. */
+export function sanitizeName(raw: string): string {
+  return raw
+    .replace(/[\p{C}]/gu, "")
+    .trim()
+    .toUpperCase()
+    .slice(0, NAME_MAX_LENGTH);
+}
+
+export function clampNumber(raw: number): number {
+  if (!Number.isFinite(raw)) return DEFAULT_CHARACTER.number;
+  return Math.min(NUMBER_MAX, Math.max(NUMBER_MIN, Math.round(raw)));
+}
+
+/**
+ * Valida um valor desconhecido (ex.: JSON lido do armazenamento local).
+ * Retorna null se o formato não for um CharacterSpec válido.
+ */
+export function parseCharacterSpec(value: unknown): CharacterSpec | null {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as Record<string, unknown>;
+  const hair = v.hair as Record<string, unknown> | undefined;
+  const shirt = v.shirt as Record<string, unknown> | undefined;
+
+  const isColor = (c: unknown): c is string => typeof c === "string" && HEX_COLOR.test(c);
+
+  if (v.version !== 1) return null;
+  if (typeof v.name !== "string" || typeof v.number !== "number") return null;
+  if (!isColor(v.skinColor) || !isColor(v.shortsColor) || !isColor(v.bootsColor)) return null;
+  if (!hair || !isColor(hair.color) || !HAIR_STYLES.includes(hair.style as HairStyle)) return null;
+  if (!shirt || !isColor(shirt.primary) || !isColor(shirt.secondary)) return null;
+  if (typeof v.gloves !== "boolean") return null;
+
+  return {
+    version: 1,
+    name: sanitizeName(v.name),
+    number: clampNumber(v.number),
+    skinColor: v.skinColor,
+    hair: { style: hair.style as HairStyle, color: hair.color },
+    shirt: { primary: shirt.primary, secondary: shirt.secondary },
+    shortsColor: v.shortsColor,
+    bootsColor: v.bootsColor,
+    gloves: v.gloves,
+  };
+}
