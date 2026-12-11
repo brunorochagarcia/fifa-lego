@@ -17,6 +17,7 @@ Jogo de futebol para navegador, jogável em notebook e tablet (iPad), para crian
 | Tamanho do time | 7v7 (goleiro + 6) |
 | Modo de jogo | Apenas contra IA, por enquanto (sem online) |
 | Personagens | Bonecos de blocos com membros "de borracha", personalizáveis |
+| Renderização | **3D low-poly** com **Babylon.js** + TypeScript + Vite |
 
 ## 3. Controles
 
@@ -69,22 +70,50 @@ Princípio central: **a simulação não sabe como é desenhada.**
 - **Goleiro** com comportamento próprio.
 - Dificuldade = parâmetros (tempo de reação, precisão, agressividade).
 
-### 4.4 Apresentação
-- Câmera de transmissão que segue a bola com antecipação; zoom leve perto do gol.
+### 4.4 Apresentação (3D, Babylon.js)
+- **Por que 3D:** personalização vira troca de peças/materiais (em 2D seria explosão de sprites × 8 direções); animação "emborrachada" é procedural; bonecos de blocos são geometria simples, leve para o iPad.
+- **Por que Babylon.js:** engine completa — input (toque, teclado, gamepad), GUI para HUD e controles na tela, áudio, carregamento de assets e Inspector para depuração. A física de jogo é nossa (§4.1); a física do Babylon fica só para efeitos cosméticos, se necessário.
+- Câmera de transmissão: câmera 3D posicionada na lateral, seguindo a bola com antecipação; zoom leve perto do gol.
 - **Minimapa obrigatório** (visão lateral não mostra o campo inteiro).
-- Bonecos de blocos com animação procedural "emborrachada" (ver §6).
+- Sombra real da bola no gramado para leitura de altura.
+- A simulação roda em coordenadas próprias (metros); a apresentação só lê o estado e interpola.
 
-### 4.5 Fluxo de telas
+### 4.5 Bonecos de blocos
+
+**Montagem por encaixes (slots)** — cada boneco é um esqueleto com encaixes:
+
+| Encaixe | Exemplos de peça |
+|---|---|
+| Cabeça | rosto (textura), cor da pele |
+| Cabelo / acessório | estilos de cabelo, faixa, boné |
+| Tronco | camisa do time (material com cor + número + nome) |
+| Braços / mãos | cor da manga, luvas (goleiro) |
+| Quadril / pernas | calção, meião |
+| Pés | chuteira |
+
+- Uniformes são **materiais parametrizados** (cores primária/secundária, número), não modelos novos.
+- Personalização = escolher uma peça por encaixe + cores. O boneco é descrito por um pequeno objeto de dados, salvo localmente.
+- Primeiras peças podem ser **primitivas** (caixas, cilindros) e trocadas por modelos (glTF) depois sem mudar o resto.
+
+**Animação "emborrachada" (procedural)**
+- **Squash & stretch:** achatar ao pousar/frear, esticar ao saltar/chutar.
+- **Atraso de acompanhamento (follow-through):** braços e cabeça seguem o corpo com mola amortecida.
+- **Exagero de pose:** chute, carrinho e comemoração com amplitude maior que o realista.
+- **Ciclos de corrida** gerados por código (balanço de pernas/braços em função da velocidade), não por keyframes.
+- Tudo controlado por parâmetros (rigidez da mola, amortecimento, intensidade), ajustáveis sem arte nova.
+
+### 4.6 Fluxo de telas
 Carregamento → Menu → Escolha/personalização de times → Partida → Intervalo → Resultado → Torneio. Progresso salvo localmente (sem contas online).
 
-### 4.6 Dados
+### 4.7 Dados
 Times, formações, atributos, dificuldades e mapeamento de controles em arquivos de configuração.
 
 ## 5. Roteiro
 
 | Marco | Entrega |
 |---|---|
-| M1 Sandbox | Campo lateral, bola com altura e sombra, 1 boneco no joystick, câmera. Testado no iPad. |
+| M0 Char Build | Visualizador 3D do boneco de blocos: montagem por encaixes, troca de peças e cores, uniforme com número/nome, câmera orbital (toque e mouse), prévia das animações "emborrachadas" (parado, correndo, chute, comemoração), salvar/carregar localmente. Valida a stack (Vite + Babylon.js + TS) no iPad. |
+| M1 Sandbox | Cena 3D com campo, bola com altura e sombra, 1 boneco de primitivas com corrida "emborrachada" no joystick, câmera lateral. Testado no iPad. |
 | M2 Futebol mínimo | 2v2, passe, chute com força, gol, placar. |
 | M3 Regras | Linhas, lateral, escanteio, tiro de meta, saída, relógio. |
 | M4 7v7 + IA | Formação, comportamentos, goleiro, troca de jogador. |
@@ -93,7 +122,6 @@ Times, formações, atributos, dificuldades e mapeamento de controles em arquivo
 
 ## 6. Em aberto
 
-- **2D (Phaser, 2.5D) × 3D low-poly (Babylon.js/Three.js)** para renderizar os bonecos. Ver discussão: bonecos de blocos personalizáveis com membros emborrachados favorecem 3D.
 - Formação padrão do 7v7.
 - Nome definitivo do projeto (ver §7).
 
