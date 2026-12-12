@@ -8,7 +8,7 @@ import { RubberAnimator } from "../../animation/RubberAnimator";
 import { BlockFigure } from "../../character/BlockFigure";
 import type { CharacterSpec } from "../../character/spec";
 import { PLAYER } from "../sim/constants";
-import type { Sandbox, SandboxEvent } from "../sim/Sandbox";
+import type { GameEvent, World } from "../sim/world";
 import { angleDelta, lerp } from "../sim/vec";
 
 /** O boneco foi desenhado com ~2,3 de altura; no campo ele tem 1,7 m. */
@@ -37,7 +37,12 @@ export class PlayerView {
     this.figure.applySpec(spec);
   }
 
-  handle(events: SandboxEvent[]): void {
+  /** Anel amarelo = "é você". Nos pênaltis, quando você defende, ele vai para o goleiro. */
+  setMarkerVisible(visible: boolean): void {
+    this.marker.setEnabled(visible);
+  }
+
+  handle(events: readonly GameEvent[]): void {
     for (const event of events) {
       if (event.type === "kickStart") this.animator.play("kick", KICK_ANIMATION_RATE);
       if (event.type === "goal") this.animator.play("celebrate");
@@ -46,7 +51,7 @@ export class PlayerView {
   }
 
   /** Posição entre o passo anterior e o atual (alpha), para não "tremer" em telas de 120 Hz. */
-  sync(sandbox: Sandbox, dt: number): void {
+  sync(sandbox: World, dt: number): void {
     const { player, previous, alpha } = sandbox;
     const x = lerp(previous.player.x, player.position.x, alpha);
     const z = lerp(previous.player.z, player.position.z, alpha);
@@ -72,7 +77,7 @@ export class PlayerView {
 }
 
 /** Anel amarelo com uma setinha apontando para onde o jogador olha. */
-function createMarker(scene: Scene): TransformNode {
+export function createMarker(scene: Scene): TransformNode {
   const material = new StandardMaterial("marker", scene);
   material.diffuseColor = Color3.FromHexString("#f2b705");
   material.emissiveColor = Color3.FromHexString("#f2b705").scale(0.6);

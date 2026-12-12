@@ -4,18 +4,9 @@ import { createKeeper, stepKeeper, type KeeperEvent, type KeeperState } from "./
 import { IDLE_INTENT, type PlayerIntent } from "./intent";
 import { createRandom } from "./random";
 import { createPlayer, stepPlayer, type PlayerEvent, type PlayerState } from "./Player";
-import { copy, type Vec3 } from "./vec";
+import { takeSnapshot, type GameEvent, type Snapshot, type World } from "./world";
 
-export type SandboxEvent = BallEvent | PlayerEvent | KeeperEvent | { type: "reset" };
-
-/** Fotografia das posições no passo anterior, para desenhar entre dois passos. */
-export interface Snapshot {
-  ball: Vec3;
-  player: Vec3;
-  facing: number;
-  keeper: Vec3;
-  keeperFacing: number;
-}
+export type SandboxEvent = GameEvent;
 
 const CELEBRATION_TIME = 3;
 const KICKOFF_PLAYER_X = -2.5;
@@ -26,7 +17,7 @@ const KICKOFF_PLAYER_X = -2.5;
  * fixos de 1/60 s (o "relógio do jogo"), não importa se a tela desenha a
  * 30, 60 ou 120 quadros por segundo.
  */
-export class Sandbox {
+export class Sandbox implements World {
   readonly ball: BallState = createBall();
   readonly player: PlayerState = createPlayer(KICKOFF_PLAYER_X, 0);
   readonly keeper: KeeperState = createKeeper(1);
@@ -106,12 +97,6 @@ export class Sandbox {
   }
 
   private snapshot(): Snapshot {
-    return {
-      ball: copy(this.ball.position),
-      player: copy(this.player.position),
-      facing: this.player.facing,
-      keeper: copy(this.keeper.position),
-      keeperFacing: this.keeper.facing,
-    };
+    return takeSnapshot(this);
   }
 }

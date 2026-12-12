@@ -124,6 +124,7 @@ Carregamento → Menu → Escolha/personalização de times → Partida → Inte
 | **M1 Sandbox** | Cena 3D com campo, bola com altura e sombra, câmera lateral de transmissão. **Um jogador do time salvo** correndo "emborrachado" no joystick e no teclado, **conduzindo e chutando a bola** (sem placar nem regras; o gol com placar fica no M2). **Goleiro simples controlado pela IA** num dos gols (posiciona, agarra, espalma, faz ponte e repõe), antecipado do M4. Início da camada de **intenções** (input → "mover", "chutar"). **Primeiro teste no iPad real**, incluindo as telas do M0. | Em andamento: campo jogável (`campo.html`); falta o iPad |
 | **M2 Futebol mínimo** | 2v2 com jogadores de **dois times salvos**: passe, chute com força, gol, placar. | — |
 | **M3 Regras** | Linhas, lateral, escanteio, tiro de meta, saída, relógio. | — |
+| **Extra: Pênaltis** | Fora do roteiro, pedido em 12/12/2026: câmera atrás do batedor, mira com força e erro, goleiro da IA que escolhe o canto (e aprende o seu lado preferido). **Treino** (5 cobranças) e **disputa** (5 para cada lado, alternando, você no gol contra o batedor da IA, morte súbita). | Concluído (`campo.html?modo=disputa`) |
 | **M4 7v7 + IA** | As **vagas viram posições** da formação do time; comportamentos, goleiro, troca de jogador. | — |
 | **M5 Controles completos** | Botões contextuais, gamepad, teclado, assistências, minimapa. | — |
 | **M6 Jogo** | Menus, escolha dos dois times da partida, **uniforme do time** (linha e goleiro), torneio, áudio. (Personalização e salvamento já entregues no M0.) | — |

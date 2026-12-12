@@ -1,11 +1,13 @@
 import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { RubberAnimator } from "../../animation/RubberAnimator";
 import { BlockFigure } from "../../character/BlockFigure";
 import type { CharacterSpec } from "../../character/spec";
 import { PLAYER } from "../sim/constants";
-import type { Sandbox, SandboxEvent } from "../sim/Sandbox";
+import type { GameEvent, World } from "../sim/world";
 import { angleDelta, lerp } from "../sim/vec";
+import { createMarker } from "./PlayerView";
 
 const FIGURE_SCALE = PLAYER.height / 2.28;
 
@@ -13,19 +15,27 @@ const FIGURE_SCALE = PLAYER.height / 2.28;
 export class KeeperView {
   private readonly figure: BlockFigure;
   private readonly animator: RubberAnimator;
+  private readonly marker: TransformNode;
 
   constructor(scene: Scene, shadows: ShadowGenerator) {
     this.figure = new BlockFigure(scene, shadows);
     this.figure.root.scaling.setAll(FIGURE_SCALE);
     this.animator = new RubberAnimator(this.figure.joints);
     this.animator.play("keeperReady");
+    this.marker = createMarker(scene);
+    this.marker.setEnabled(false);
   }
 
   setSpec(spec: CharacterSpec): void {
     this.figure.applySpec(spec);
   }
 
-  handle(events: SandboxEvent[], sandbox: Sandbox): void {
+  /** Anel amarelo nos pés: aparece quando é você quem está no gol. */
+  setMarkerVisible(visible: boolean): void {
+    this.marker.setEnabled(visible);
+  }
+
+  handle(events: readonly GameEvent[], sandbox: World): void {
     for (const event of events) {
       if (event.type === "keeperDive") {
         // A direita do boneco, no campo, é (cos f, −sen f): compara com o lado do mergulho.
@@ -40,12 +50,14 @@ export class KeeperView {
     }
   }
 
-  sync(sandbox: Sandbox, dt: number): void {
+  sync(sandbox: World, dt: number): void {
     const { keeper, previous, alpha } = sandbox;
     const x = lerp(previous.keeper.x, keeper.position.x, alpha);
     const z = lerp(previous.keeper.z, keeper.position.z, alpha);
     this.figure.root.position.set(x, 0, z);
     this.figure.root.rotation.y = previous.keeperFacing + angleDelta(previous.keeperFacing, keeper.facing) * alpha;
+    this.marker.position.set(x, 0, z);
+    this.marker.rotation.y = this.figure.root.rotation.y;
 
     const action = this.animator.current;
     const diving = action === "diveLeft" || action === "diveRight";

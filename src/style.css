@@ -434,6 +434,7 @@ select.text-input,
   font-size: clamp(2.5rem, 9vw, 5rem);
   font-weight: 900;
   letter-spacing: 0.05em;
+  white-space: nowrap;
   opacity: 0;
   transition:
     transform 0.35s cubic-bezier(0.2, 1.6, 0.4, 1),
@@ -449,4 +450,109 @@ select.text-input,
   font-size: clamp(1.8rem, 6vw, 3.2rem);
   padding: 8px 26px;
   background: #fff;
+}
+
+/* ------------------------------------------------------------------ pênaltis */
+
+/* Quebra de linha na barra de cima: o placar fica logo abaixo dos botões. */
+.hud-break {
+  flex-basis: 100%;
+  height: 0;
+}
+
+.shootout-board {
+  display: grid;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--panel-bg);
+  font-weight: 800;
+}
+
+.shootout-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shootout-team {
+  min-width: 70px;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shootout-marks {
+  display: flex;
+  gap: 5px;
+}
+
+.shootout-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.shootout-mark.is-goal {
+  background: #7ee08a;
+}
+
+.shootout-mark.is-miss {
+  background: #ff8a8a;
+  font-weight: 900;
+}
+
+.end-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: none;
+  min-width: min(360px, 90vw);
+  padding: 22px 26px;
+  border: 4px solid var(--ink);
+  border-radius: 20px;
+  background: var(--panel-bg);
+  box-shadow: 0 6px 0 var(--ink);
+  text-align: center;
+  pointer-events: auto;
+  z-index: 3;
+}
+
+.end-card.is-visible {
+  display: block;
+}
+
+.end-title {
+  margin: 0 0 6px;
+  font-size: clamp(1.6rem, 6vw, 2.4rem);
+}
+
+.end-detail {
+  margin: 0 0 16px;
+  font-weight: 700;
+}
+
+.end-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.end-button {
+  cursor: pointer;
+}
+
+.end-button:first-child {
+  background: var(--accent);
 }

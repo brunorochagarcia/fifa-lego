@@ -14,7 +14,7 @@ npm install
 npm run dev
 ```
 
-Abra `http://localhost:5173` para montar o time, `http://localhost:5173/campo.html` para **jogar no campo** (setas/WASD ou joystick na tela para correr; Espaço ou botão ⚽ segurado e solto para chutar; também funciona com controle de Xbox), ou `http://localhost:5173/lab.html` para o **laboratório da bola** (o boneco sozinho, para jogar bolas nele e ver como a bola bate e quica). Para testar no iPad, na mesma rede Wi-Fi, abra `http://<ip-do-notebook>:5173`.
+Abra `http://localhost:5173` para montar o time, `http://localhost:5173/campo.html` para **jogar no campo** (setas/WASD ou joystick na tela para correr; Espaço ou botão ⚽ segurado e solto para chutar; também funciona com controle de Xbox), `http://localhost:5173/campo.html?modo=disputa` para a **disputa de pênaltis** (setas mexem a mira, Espaço segurado dá a força; quando você é o goleiro, seta para o lado + Espaço pula; `?modo=penaltis` é o treino de 5 cobranças), ou `http://localhost:5173/lab.html` para o **laboratório da bola** (o boneco sozinho, para jogar bolas nele e ver como a bola bate e quica). Para testar no iPad, na mesma rede Wi-Fi, abra `http://<ip-do-notebook>:5173`.
 
 ## Estrutura
 
@@ -24,7 +24,8 @@ Abra `http://localhost:5173` para montar o time, `http://localhost:5173/campo.ht
 | `src/animation` | Mola amortecida (`Spring.ts`) e animações emborrachadas (`RubberAnimator.ts`) |
 | `src/scene` | Cena de vitrine: placa de blocos, luzes, sombra, câmera orbital |
 | `src/ui` | Painel de montagem em HTML |
-| `src/game/sim` | Simulação do jogo (sem desenho): bola, jogador, intenções, passo fixo |
+| `src/game/sim` | Simulação do jogo (sem desenho): bola, jogador, goleiro, pênaltis (`Penalty.ts`), intenções, passo fixo |
+| `src/game/modes` | Modos de jogo: treino livre e pênaltis (simulação + câmera + placar) |
 | `src/game/input` | Teclado, controle e toque viram intenções |
 | `src/game/view` | Campo, gols, câmera de transmissão, boneco e bola na tela |
 | `src/lab` | Laboratório da bola: física da bola (`BallWorld.ts`) e a tela de teste |

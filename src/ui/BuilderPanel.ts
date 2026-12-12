@@ -58,10 +58,12 @@ export class BuilderPanel {
     root.append(el("h1", "panel-title", "Monte seu time"));
     const fieldLink = el("a", "lab-link", "⚽ Jogar no campo");
     fieldLink.href = "./campo.html";
+    const penaltyLink = el("a", "lab-link", "🥅 Pênaltis");
+    penaltyLink.href = "./campo.html?modo=disputa";
     const labLink = el("a", "lab-link", "🧪 Laboratório da bola");
     labLink.href = "./lab.html";
     const links = el("div", "panel-links");
-    links.append(fieldLink, labLink);
+    links.append(fieldLink, penaltyLink, labLink);
     root.append(links);
 
     const team = this.section("Time");

@@ -19,6 +19,8 @@ export interface KeeperState {
   mode: Mode;
   modeTime: number;
   diveDir: 1 | -1;
+  /** Ponte alta: tomba menos e as mãos vão mais alto (bola no ângulo). */
+  diveHigh: boolean;
   /** Bola nas mãos e há quanto tempo. */
   hasBall: boolean;
   holdTime: number;
@@ -30,10 +32,15 @@ export interface KeeperState {
   readError: number;
 }
 
-/** O que a "cabeça" do goleiro decidiu: mesma ideia das intenções do jogador. */
-interface KeeperIntent {
+/**
+ * O que a "cabeça" do goleiro decidiu: mesma ideia das intenções do jogador.
+ * Vem da IA ou, nos pênaltis, de quem está jogando.
+ */
+export interface KeeperIntent {
   move: { x: number; z: number };
   dive: 0 | 1 | -1;
+  /** Ponte alta (só vale junto com `dive`). */
+  high?: boolean;
 }
 
 const SHOT_SPEED = 7;
@@ -50,6 +57,7 @@ export function createKeeper(side: Side): KeeperState {
     mode: "ready",
     modeTime: 0,
     diveDir: 1,
+    diveHigh: false,
     hasBall: false,
     holdTime: 0,
     cooldown: 0,
@@ -64,13 +72,16 @@ export function stepKeeper(
   h: number,
   random: () => number,
   events: KeeperEvent[],
+  /** Quem controla o goleiro; sem isso, é a IA. */
+  control?: KeeperIntent,
 ): void {
   keeper.modeTime += h;
   keeper.cooldown = Math.max(0, keeper.cooldown - h);
-  const intent = keeper.hasBall ? { move: { x: 0, z: 0 }, dive: 0 as const } : decide(keeper, ball, h, random);
+  const idle: KeeperIntent = { move: { x: 0, z: 0 }, dive: 0 };
+  const intent = keeper.hasBall ? idle : (control ?? decide(keeper, ball, h, random));
 
   if (keeper.mode === "ready") {
-    if (intent.dive !== 0) startDive(keeper, intent.dive, events);
+    if (intent.dive !== 0) startDive(keeper, intent.dive, events, intent.high ?? false);
     else walk(keeper, intent, ball, h);
   }
   if (keeper.mode !== "ready") updateDive(keeper, h);
@@ -161,10 +172,19 @@ function walk(keeper: KeeperState, intent: KeeperIntent, ball: BallState, h: num
   keeper.facing += clamp(angleDelta(keeper.facing, target), -10 * h, 10 * h);
 }
 
-function startDive(keeper: KeeperState, dir: 1 | -1, events: KeeperEvent[]): void {
+/** Mergulha já para um lado (o "chute" do goleiro no pênalti). Devolve o evento, se mergulhou. */
+export function diveNow(keeper: KeeperState, dir: 1 | -1, high = false): KeeperEvent | null {
+  if (keeper.mode !== "ready" || keeper.hasBall) return null;
+  const events: KeeperEvent[] = [];
+  startDive(keeper, dir, events, high);
+  return events[0] ?? null;
+}
+
+function startDive(keeper: KeeperState, dir: 1 | -1, events: KeeperEvent[], high = false): void {
   keeper.mode = "diving";
   keeper.modeTime = 0;
   keeper.diveDir = dir;
+  keeper.diveHigh = high;
   keeper.velocity = vec3(0, 0, dir * KEEPER.diveSpeed);
   keeper.facing = keeper.side === 1 ? -Math.PI / 2 : Math.PI / 2; // de frente para o campo
   events.push({ type: "keeperDive", dir });
@@ -195,11 +215,13 @@ function setMode(keeper: KeeperState, mode: Mode): void {
  */
 export function keeperReach(keeper: KeeperState): { from: Vec3; to: Vec3 } {
   const p = keeper.position;
+  const maxTilt = keeper.diveHigh ? 1.1 : 1.45;
   let tilt = 0;
-  if (keeper.mode === "diving") tilt = Math.min(1, (keeper.modeTime / KEEPER.diveFlight) * 1.3) * 1.45;
+  if (keeper.mode === "diving") tilt = Math.min(1, (keeper.modeTime / KEEPER.diveFlight) * 1.3) * maxTilt;
   if (keeper.mode === "down") tilt = 1.45;
   const length = KEEPER.handHeight - KEEPER.reach;
-  const lift = keeper.mode === "diving" ? 0.35 * Math.sin((Math.PI * keeper.modeTime) / KEEPER.diveFlight) : 0;
+  const jump = keeper.diveHigh ? 0.42 : 0.35;
+  const lift = keeper.mode === "diving" ? jump * Math.sin((Math.PI * keeper.modeTime) / KEEPER.diveFlight) : 0;
   return {
     from: vec3(p.x, 0.25 + lift, p.z),
     to: vec3(p.x, 0.25 + lift + Math.cos(tilt) * length, p.z + keeper.diveDir * Math.sin(tilt) * length),
