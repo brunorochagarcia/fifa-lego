@@ -29,6 +29,6 @@ Abra `http://localhost:5173`. Para testar no iPad, na mesma rede Wi-Fi, abra `ht
 
 ## Onde o elenco fica salvo
 
-Com `npm run dev` (ou `npm run preview`), cada jogador vira um arquivo `data/players/<id>.json` nesta pasta — inclusive os criados pelo iPad na rede local. A pasta está no `.gitignore`.
+Com `npm run dev` (ou `npm run preview`), cada jogador vira um arquivo `data/players/<id>.json` nesta pasta — inclusive os criados pelo iPad na rede local. Os arquivos são versionados no git: faça commit deles para guardar o elenco.
 
 Sem o servidor (site estático publicado), o elenco cai para o armazenamento do navegador.
