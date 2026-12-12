@@ -6,6 +6,8 @@ export default defineConfig({
     // Times e jogadores salvos como arquivos JSON em data/<colecao>/.
     dataApi("data"),
   ],
+  // Caminhos relativos: o site funciona em qualquer endereço (ex.: GitHub Pages em /fifa-lego/).
+  base: "./",
   build: {
     // Três páginas: o montador (index), o laboratório da bola e o campo.
     rolldownOptions: {

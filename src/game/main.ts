@@ -149,7 +149,7 @@ function createHud(
 ): HudParts {
   const bar = el("div", "hud-top");
   const back = el("a", "hud-chip", "← Montador");
-  back.href = "/";
+  back.href = "./";
   const select = document.createElement("select");
   select.className = "hud-chip hud-select";
   select.setAttribute("aria-label", "Jogador em campo");

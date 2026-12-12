@@ -120,7 +120,7 @@ async function main(): Promise<void> {
 
   panelRoot.replaceChildren(
     el("h1", "panel-title", "Laboratório da bola"),
-    link("← Voltar para o montador", "/"),
+    link("← Voltar para o montador", "./"),
     section(
       "Como usar",
       el("p", "lab-help", "Toque ou clique onde quer que a bola chegue. Arraste para girar a câmera e use a pinça ou a rodinha para aproximar."),
