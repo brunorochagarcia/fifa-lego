@@ -22,6 +22,8 @@ export interface BuilderPanelEvents {
   onRandom(): CharacterSpec;
   /** Salva o boneco atual no elenco (cria ou atualiza). */
   onSave(spec: CharacterSpec): void;
+  /** Sempre cria um jogador novo, mesmo com um jogador selecionado. */
+  onSaveAsNew(spec: CharacterSpec): void;
   onSelectPlayer(id: string): void;
   onNewPlayer(): void;
   onDeletePlayer(): void;
@@ -37,6 +39,7 @@ export class BuilderPanel {
   private readonly status: HTMLElement;
   private readonly animationButtons = new Map<AnimationName, HTMLButtonElement>();
   private readonly rosterList: HTMLElement;
+  private readonly dirtyBadge: HTMLElement;
 
   constructor(
     private readonly root: HTMLElement,
@@ -50,10 +53,13 @@ export class BuilderPanel {
 
     const roster = this.section("Elenco");
     this.rosterList = el("div", "roster-list");
-    roster.append(this.rosterList);
+    this.dirtyBadge = el("p", "dirty-badge", "● Alterações não salvas");
+    this.dirtyBadge.hidden = true;
+    roster.append(this.rosterList, this.dirtyBadge);
     const actions = el("div", "panel-actions");
     actions.append(
       button("💾 Salvar", "action", () => this.events.onSave(structuredClone(this.spec))),
+      button("➕ Salvar como novo", "action", () => this.events.onSaveAsNew(structuredClone(this.spec))),
       button("🎲 Aleatório", "action", () => this.replaceSpec(this.events.onRandom())),
       button("🗑️ Excluir", "action danger", () => this.events.onDeletePlayer()),
     );
@@ -94,16 +100,23 @@ export class BuilderPanel {
     this.refreshAll();
   }
 
-  /** Desenha a lista do elenco; `selectedId` null = jogador novo, ainda não salvo. */
-  setRoster(players: PlayerRecord[], selectedId: string | null): void {
+  /**
+   * Desenha a lista do elenco; `selectedId` null = jogador novo, ainda não salvo.
+   * `dirty` marca o selecionado com "•" e mostra o aviso de alterações não salvas.
+   */
+  setRoster(players: PlayerRecord[], selectedId: string | null, dirty: boolean): void {
+    this.dirtyBadge.hidden = !dirty;
     const items = players.map((player) => {
-      const label = `${player.spec.number} · ${player.spec.name || "SEM NOME"}`;
+      const mark = dirty && player.id === selectedId ? "• " : "";
+      const label = `${mark}${player.spec.number} · ${player.spec.name || "SEM NOME"}`;
       const item = button(label, "chip roster-item", () => this.events.onSelectPlayer(player.id));
       item.style.setProperty("--kit", player.spec.shirt.primary);
       item.classList.toggle("is-selected", player.id === selectedId);
       return item;
     });
-    const fresh = button("➕ Novo", "chip roster-item", () => this.events.onNewPlayer());
+    const fresh = button(dirty && selectedId === null ? "• ➕ Novo" : "➕ Novo", "chip roster-item", () =>
+      this.events.onNewPlayer(),
+    );
     fresh.classList.toggle("is-selected", selectedId === null);
     this.rosterList.replaceChildren(...items, fresh);
   }

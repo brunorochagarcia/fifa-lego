@@ -19,19 +19,29 @@ async function main(): Promise<void> {
   let players: PlayerRecord[] = await store.list().catch(() => []);
   let currentId: string | null = players[0]?.id ?? null;
   let spec: CharacterSpec = structuredClone(players[0]?.spec ?? DEFAULT_CHARACTER);
+  /** Como o boneco estava na última vez que foi salvo ou carregado. */
+  let baseline = JSON.stringify(spec);
+  const isDirty = (): boolean => JSON.stringify(spec) !== baseline;
 
   const figure = new BlockFigure(scene, shadows);
   figure.applySpec(spec);
   const animator = new RubberAnimator(figure.joints);
 
+  const refreshRoster = (): void => panel.setRoster(players, currentId, isDirty());
+
   const show = (next: CharacterSpec, id: string | null): void => {
     spec = structuredClone(next);
+    baseline = JSON.stringify(spec);
     currentId = id;
     figure.applySpec(spec);
     panel.setSpec(spec);
-    panel.setRoster(players, currentId);
+    refreshRoster();
     panel.showStatus("");
   };
+
+  /** Pergunta antes de trocar de jogador quando há mudanças não salvas. */
+  const canDiscard = (): boolean =>
+    !isDirty() || window.confirm(`${spec.name || "Este jogador"} tem alterações não salvas. Descartar?`);
 
   const run = async (task: () => Promise<string>): Promise<void> => {
     try {
@@ -41,29 +51,38 @@ async function main(): Promise<void> {
     }
   };
 
+  const save = (toSave: CharacterSpec, asNew: boolean): Promise<void> =>
+    run(async () => {
+      const saved =
+        currentId && !asNew ? await store.update(currentId, toSave) : await store.create(toSave);
+      players = await store.list();
+      currentId = saved.id;
+      baseline = JSON.stringify(saved.spec);
+      spec = structuredClone(saved.spec);
+      refreshRoster();
+      return `${saved.spec.name} salvo${asNew ? " como novo" : ""} em ${store.location}.`;
+    });
+
   const panel: BuilderPanel = new BuilderPanel(panelRoot, spec, {
     onChange: (next) => {
       spec = next;
       figure.applySpec(spec);
+      refreshRoster();
     },
     onAnimate: (animation) => {
       animator.play(animation);
       panel.setActiveAnimation(animation);
     },
     onRandom: randomCharacter,
-    onSave: (toSave) =>
-      run(async () => {
-        const saved = currentId ? await store.update(currentId, toSave) : await store.create(toSave);
-        players = await store.list();
-        currentId = saved.id;
-        panel.setRoster(players, currentId);
-        return `${saved.spec.name} salvo em ${store.location}.`;
-      }),
+    onSave: (toSave) => save(toSave, false),
+    onSaveAsNew: (toSave) => save(toSave, true),
     onSelectPlayer: (id) => {
       const player = players.find((p) => p.id === id);
-      if (player) show(player.spec, player.id);
+      if (player && player.id !== currentId && canDiscard()) show(player.spec, player.id);
     },
-    onNewPlayer: () => show(DEFAULT_CHARACTER, null),
+    onNewPlayer: () => {
+      if (canDiscard()) show(DEFAULT_CHARACTER, null);
+    },
     onDeletePlayer: () =>
       run(async () => {
         if (!currentId) return "Esse jogador ainda não foi salvo.";
@@ -75,9 +94,14 @@ async function main(): Promise<void> {
         return `${removedName} excluído.`;
       }),
   });
-  panel.setRoster(players, currentId);
+  refreshRoster();
   panel.setActiveAnimation(animator.current);
   panel.showStatus(`Elenco salvo em ${store.location}.`);
+
+  // Avisa ao fechar ou recarregar a página com mudanças não salvas.
+  window.addEventListener("beforeunload", (event) => {
+    if (isDirty()) event.preventDefault();
+  });
 
   let lastAnimation = animator.current;
   engine.runRenderLoop(() => {
