@@ -17,6 +17,18 @@ import type { CharacterSpec, HairStyle, Legwear, SleeveLength } from "./spec";
  * - head: rotation.x positiva = olhar para baixo
  * - armA fica em -x, armB em +x; rotation.z abre/levanta os braços
  */
+/** Partes do corpo que a bola pode atingir (cada uma reage de um jeito). */
+export type BodyPart = "cabeça" | "tronco" | "quadril" | "braçoA" | "braçoB" | "pernaA" | "pernaB";
+
+/** Uma peça sólida do boneco, para colisão: a forma é a caixa da malha. */
+export interface FigureCollider {
+  mesh: Mesh;
+  part: BodyPart;
+}
+
+/** Detalhes finos demais para bater na bola (olhos, sorriso, estampa da camisa). */
+const NON_SOLID_PREFIXES = ["eye", "smile", "jersey"];
+
 export interface FigureJoints {
   body: TransformNode;
   legA: TransformNode;
@@ -122,6 +134,31 @@ export class BlockFigure {
     }
 
     this.drawJersey(spec);
+  }
+
+  /**
+   * Peças sólidas com a parte do corpo de cada uma. Inclui todas as variantes
+   * (cabelos, mangas, calça); quem usa deve ignorar as desligadas (isEnabled).
+   */
+  colliders(): FigureCollider[] {
+    const j = this.joints;
+    // Ordem importa: a cabeça e os membros estão dentro do tronco/corpo.
+    const parts: Array<[TransformNode, BodyPart]> = [
+      [j.head, "cabeça"],
+      [j.armA, "braçoA"],
+      [j.armB, "braçoB"],
+      [j.legA, "pernaA"],
+      [j.legB, "pernaB"],
+      [j.torso, "tronco"],
+      [j.body, "quadril"],
+    ];
+    const colliders: FigureCollider[] = [];
+    for (const mesh of this.root.getChildMeshes(false)) {
+      if (!(mesh instanceof Mesh) || NON_SOLID_PREFIXES.some((prefix) => mesh.name.startsWith(prefix))) continue;
+      const part = parts.find(([joint]) => mesh.isDescendantOf(joint))?.[1];
+      if (part) colliders.push({ mesh, part });
+    }
+    return colliders;
   }
 
   dispose(): void {

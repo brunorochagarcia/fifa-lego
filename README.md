@@ -14,7 +14,7 @@ npm install
 npm run dev
 ```
 
-Abra `http://localhost:5173`. Para testar no iPad, na mesma rede Wi-Fi, abra `http://<ip-do-notebook>:5173`.
+Abra `http://localhost:5173` para montar o time, ou `http://localhost:5173/lab.html` para o **laboratório da bola** (o boneco sozinho, para jogar bolas nele e ver como a bola bate e quica). Para testar no iPad, na mesma rede Wi-Fi, abra `http://<ip-do-notebook>:5173`.
 
 ## Estrutura
 
@@ -24,6 +24,7 @@ Abra `http://localhost:5173`. Para testar no iPad, na mesma rede Wi-Fi, abra `ht
 | `src/animation` | Mola amortecida (`Spring.ts`) e animações emborrachadas (`RubberAnimator.ts`) |
 | `src/scene` | Cena de vitrine: placa de blocos, luzes, sombra, câmera orbital |
 | `src/ui` | Painel de montagem em HTML |
+| `src/lab` | Laboratório da bola: física da bola (`BallWorld.ts`) e a tela de teste |
 | `src/roster` | Times e elenco: regras das 7 vagas (`RosterService.ts`) e armazenamento (`collections.ts`) |
 | `server` | API de dados no servidor de desenvolvimento (`/api/data/<colecao>`) |
 

@@ -132,7 +132,8 @@ Carregamento → Menu → Escolha/personalização de times → Partida → Inte
 - [x] **Mola amortecida** (`src/animation/Spring.ts`): o efeito de borracha que o M1 reutiliza na corrida.
 - [ ] **Teste no iPad real:** girar/zoom por toque, painel em retrato, salvar pela rede local, desempenho.
 - [ ] **Uniforme do time** (opcional): cores de linha e de goleiro definidas no time e aplicadas aos 7 jogadores.
-- [ ] **Integrar na `main` e enviar ao GitHub** a branch `feat/m0-char-build`.
+- [x] **Integrar na `main` e enviar ao GitHub** a branch `feat/m0-char-build`.
+- [x] **Laboratório da bola** (`lab.html`): boneco sozinho para testar como a bola quica, bate nas partes do corpo e é chutada. Base para a física da bola do M1.
 
 ## 6. Em aberto
 

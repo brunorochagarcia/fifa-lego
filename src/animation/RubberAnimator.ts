@@ -26,7 +26,8 @@ interface Pose {
   squash: number;
 }
 
-type Channel = keyof Pose;
+export type AnimationChannel = keyof Pose;
+type Channel = AnimationChannel;
 
 /**
  * Molas por canal. Pernas duras (respondem rápido), braços e cabeça mais
@@ -66,6 +67,16 @@ export class RubberAnimator {
 
   get current(): AnimationName {
     return this.action;
+  }
+
+  /**
+   * Dá um "tranco" nas molas (soma velocidade), sem mudar a animação: o corpo
+   * balança e depois volta sozinho para a pose. Usado quando a bola acerta.
+   */
+  react(impulses: Partial<Record<AnimationChannel, number>>): void {
+    for (const [channel, impulse] of Object.entries(impulses) as Array<[Channel, number]>) {
+      this.springs[channel].velocity += impulse;
+    }
   }
 
   play(action: AnimationName): void {

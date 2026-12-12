@@ -232,6 +232,42 @@ select.text-input,
   display: none;
 }
 
+.lab-link {
+  display: inline-block;
+  margin-bottom: 12px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.lab-help {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.lab-row {
+  margin: 10px 0;
+}
+
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.slider-row input[type="range"] {
+  flex: 1;
+  min-height: 44px;
+  accent-color: var(--accent);
+}
+
+.slider-value {
+  min-width: 56px;
+  font-weight: 800;
+  text-align: right;
+}
+
 .panel-status {
   min-height: 1.2em;
   margin: 10px 0 0;

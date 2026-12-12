@@ -56,6 +56,9 @@ export class BuilderPanel {
     root.replaceChildren();
 
     root.append(el("h1", "panel-title", "Monte seu time"));
+    const labLink = el("a", "lab-link", "🧪 Laboratório da bola");
+    labLink.href = "/lab.html";
+    root.append(labLink);
 
     const team = this.section("Time");
     this.teamSelect = document.createElement("select");
