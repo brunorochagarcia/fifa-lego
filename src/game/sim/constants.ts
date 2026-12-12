@@ -98,9 +98,9 @@ export const KEEPER = {
   speed: 4,
   acceleration: 25,
   /** Tempo até perceber o chute (um goleiro perfeito defenderia tudo). */
-  reactionTime: 0.28,
+  reactionTime: 0.4,
   /** Erro de leitura, em metros, num chute na força máxima. */
-  readError: 0.9,
+  readError: 1.1,
   /** Alcance dos braços em volta do corpo e altura máxima das mãos. */
   reach: 0.45,
   handHeight: 2.25,
