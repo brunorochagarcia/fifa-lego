@@ -25,14 +25,13 @@ export class Spring {
 
   /** Avança a mola `dt` segundos em direção a `target` e retorna o novo valor. */
   step(target: number, dt: number): number {
-    // TODO(human): implementar a física da mola amortecida.
-    // Hoje o valor pula direto para o alvo: o boneco anima, mas fica "rígido".
-    // Use this.config.stiffness, this.config.damping, this.velocity e dt
-    // para calcular a aceleração, atualizar a velocidade e depois o valor.
-    void dt;
-    void this.config;
-    this.velocity = 0;
-    this.value = target;
+    const { stiffness, damping } = this.config;
+    // O elástico puxa para o alvo; o freio segura a velocidade.
+    const acceleration = stiffness * (target - this.value) - damping * this.velocity;
+    // Euler semi-implícito: atualiza a velocidade primeiro e anda com a
+    // velocidade nova. É bem mais estável que usar a velocidade antiga.
+    this.velocity += acceleration * dt;
+    this.value += this.velocity * dt;
     return this.value;
   }
 

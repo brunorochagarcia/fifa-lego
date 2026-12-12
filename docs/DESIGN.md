@@ -129,7 +129,7 @@ Carregamento → Menu → Escolha/personalização de times → Partida → Inte
 
 ### 5.1 Para fechar o M0
 
-- [ ] **Mola amortecida** (`src/animation/Spring.ts`, `TODO(human)`): sem ela não há o efeito de borracha, que o M1 reutiliza na corrida.
+- [x] **Mola amortecida** (`src/animation/Spring.ts`): o efeito de borracha que o M1 reutiliza na corrida.
 - [ ] **Teste no iPad real:** girar/zoom por toque, painel em retrato, salvar pela rede local, desempenho.
 - [ ] **Uniforme do time** (opcional): cores de linha e de goleiro definidas no time e aplicadas aos 7 jogadores.
 - [ ] **Integrar na `main` e enviar ao GitHub** a branch `feat/m0-char-build`.
