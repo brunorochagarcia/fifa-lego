@@ -20,7 +20,11 @@
     "shortsColor": "#38bdf8",
     "socksColor": "#38bdf8",
     "bootsColor": "#38bdf8",
-    "gloves": true
+    "gloves": true,
+    "headband": {
+      "enabled": true,
+      "color": "#ffffff"
+    }
   },
-  "updatedAt": "2026-12-12T14:41:24.201Z"
+  "updatedAt": "2026-12-12T15:32:04.711Z"
 }

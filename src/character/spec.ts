@@ -56,6 +56,8 @@ export interface CharacterSpec {
   socksColor: string;
   bootsColor: string;
   gloves: boolean;
+  /** Faixa / elástico de cabelo (acessório), com a cor dela. */
+  headband: { enabled: boolean; color: string };
 }
 
 export const NAME_MAX_LENGTH = 12;
@@ -83,6 +85,7 @@ export const DEFAULT_CHARACTER: CharacterSpec = {
   socksColor: "#ffffff",
   bootsColor: "#1b1b1b",
   gloves: false,
+  headband: { enabled: false, color: "#d62828" },
 };
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -104,6 +107,7 @@ export function randomCharacter(): CharacterSpec {
     socksColor: pick(PALETTES.kit),
     bootsColor: pick(PALETTES.kit),
     gloves: Math.random() < 0.15,
+    headband: { enabled: Math.random() < 0.2, color: pick(PALETTES.kit) },
   };
 }
 
@@ -147,6 +151,11 @@ export function parseCharacterSpec(value: unknown): CharacterSpec | null {
     : DEFAULT_CHARACTER.shirt.sleeves;
   const socksColor = isColor(v.socksColor) ? v.socksColor : DEFAULT_CHARACTER.socksColor;
   const legwear = LEGWEAR.includes(v.legwear as Legwear) ? (v.legwear as Legwear) : DEFAULT_CHARACTER.legwear;
+  const band = v.headband as Record<string, unknown> | undefined;
+  const headband =
+    band && typeof band.enabled === "boolean" && isColor(band.color)
+      ? { enabled: band.enabled, color: band.color }
+      : { ...DEFAULT_CHARACTER.headband };
 
   return {
     version: 1,
@@ -160,5 +169,6 @@ export function parseCharacterSpec(value: unknown): CharacterSpec | null {
     socksColor,
     bootsColor: v.bootsColor,
     gloves: v.gloves,
+    headband,
   };
 }

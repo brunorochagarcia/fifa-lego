@@ -48,10 +48,27 @@ interface FigureMaterials {
   socks: StandardMaterial;
   boots: StandardMaterial;
   hands: StandardMaterial;
+  headband: StandardMaterial;
   dark: StandardMaterial;
 }
 
 const GLOVES_COLOR = "#f5f5f5";
+
+/**
+ * Onde a faixa fica em cada penteado: precisa abraçar o cabelo por fora.
+ * Nos cachos ela sobe e engorda (o cabelo é volumoso); com boné, desce para
+ * ficar por baixo da aba.
+ */
+const HEADBAND_FIT: Record<HairStyle, { diameter: number; y: number }> = {
+  careca: { diameter: 0.55, y: 0.39 },
+  curto: { diameter: 0.6, y: 0.39 },
+  moicano: { diameter: 0.55, y: 0.39 },
+  longo: { diameter: 0.6, y: 0.39 },
+  comprido: { diameter: 0.64, y: 0.39 },
+  cacheado: { diameter: 0.68, y: 0.47 },
+  "cachos-longos": { diameter: 0.68, y: 0.47 },
+  bone: { diameter: 0.55, y: 0.36 },
+};
 const TORSO_HEIGHT = 0.75;
 const TORSO_BACK_TILT = Math.atan((0.225 - 0.155) / TORSO_HEIGHT);
 
@@ -71,6 +88,7 @@ export class BlockFigure {
     ["calca", []],
   ]);
   private readonly headStud: Mesh;
+  private readonly headband: Mesh;
   private readonly backTexture: DynamicTexture;
   private readonly frontTexture: DynamicTexture;
 
@@ -98,6 +116,9 @@ export class BlockFigure {
     const head = this.node("head", torso, 0, TORSO_HEIGHT + 0.06, 0);
     this.headStud = this.createHead(head);
     this.createHairParts(head);
+    this.headband = MeshBuilder.CreateCylinder("headband", { diameter: 1, height: 0.07, tessellation: 28 }, scene);
+    this.headband.parent = head;
+    this.headband.material = this.materials.headband;
 
     this.backTexture = this.createJerseyPlane("jerseyBack", torso, { width: 0.62, height: 0.6 }, 0.4, -0.2, 0);
     this.frontTexture = this.createJerseyPlane("jerseyFront", torso, { width: 0.4, height: 0.4 }, 0.5, 0.19, Math.PI);
@@ -124,6 +145,12 @@ export class BlockFigure {
       for (const part of parts) part.setEnabled(style === spec.hair.style);
     }
     this.headStud.setEnabled(spec.hair.style === "careca");
+
+    const fit = HEADBAND_FIT[spec.hair.style];
+    this.headband.setEnabled(spec.headband.enabled);
+    this.headband.scaling.set(fit.diameter, 1, fit.diameter);
+    this.headband.position.y = fit.y;
+    m.headband.diffuseColor = Color3.FromHexString(spec.headband.color);
 
     for (const [legwear, parts] of this.legParts) {
       for (const part of parts) part.setEnabled(legwear === spec.legwear);
@@ -394,6 +421,7 @@ export class BlockFigure {
       socks: plastic("socks"),
       boots: plastic("boots"),
       hands: plastic("hands"),
+      headband: plastic("headband"),
       dark,
     };
   }

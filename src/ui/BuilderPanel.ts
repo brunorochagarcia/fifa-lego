@@ -119,6 +119,15 @@ export class BuilderPanel {
     kit.append(this.swatches("Chuteira", PALETTES.kit, (s) => s.bootsColor, (s, c) => (s.bootsColor = c)));
     kit.append(this.glovesToggle());
 
+    const extras = this.section("Acessórios");
+    extras.append(this.headbandToggle());
+    extras.append(
+      this.swatches("Cor da faixa", PALETTES.kit, (s) => s.headband.color, (s, c) => {
+        s.headband.color = c;
+        s.headband.enabled = true; // escolher a cor já coloca a faixa
+      }),
+    );
+
     const moves = this.section("Animações");
     moves.append(this.animationRow());
 
@@ -290,6 +299,17 @@ export class BuilderPanel {
     this.refreshers.push(() => {
       btn.classList.toggle("is-selected", this.spec.gloves);
       btn.setAttribute("aria-pressed", String(this.spec.gloves));
+    });
+    return btn;
+  }
+
+  private headbandToggle(): HTMLElement {
+    const btn = button("🎽 Faixa de cabelo", "chip toggle", () =>
+      this.update((s) => (s.headband.enabled = !s.headband.enabled)),
+    );
+    this.refreshers.push(() => {
+      btn.classList.toggle("is-selected", this.spec.headband.enabled);
+      btn.setAttribute("aria-pressed", String(this.spec.headband.enabled));
     });
     return btn;
   }
