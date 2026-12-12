@@ -1,3 +1,11 @@
+/*
+ * structuredClone só existe a partir do Safari 15.4. Só copiamos dados
+ * simples (bonecos, times), então copiar via JSON dá o mesmo resultado.
+ */
+if (typeof globalThis.structuredClone !== "function") {
+  globalThis.structuredClone = (<T>(value: T): T => JSON.parse(JSON.stringify(value)) as T) as typeof structuredClone;
+}
+
 /** Ponte com o `public/boot.js`, que mostra um aviso na tela se o jogo não abrir. */
 interface BootGuard {
   fifaReady?: () => void;

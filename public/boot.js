@@ -14,7 +14,7 @@
     var box = document.createElement("div");
     box.setAttribute("role", "alert");
     box.style.cssText =
-      "position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;" +
+      "position:fixed;top:0;right:0;bottom:0;left:0;z-index:99;display:flex;align-items:center;justify-content:center;" +
       "padding:20px;background:#8cc7fa;font-family:system-ui,-apple-system,sans-serif;color:#1b1b1b";
     var card = document.createElement("div");
     card.style.cssText =
