@@ -6,6 +6,8 @@ import {
   NUMBER_MAX,
   NUMBER_MIN,
   PALETTES,
+  SLEEVE_LABELS,
+  SLEEVE_LENGTHS,
   clampNumber,
   sanitizeName,
   type CharacterSpec,
@@ -42,15 +44,19 @@ export class BuilderPanel {
     const identity = this.section("Camisa");
     identity.append(this.nameAndNumber());
     identity.append(this.swatches("Cor principal", PALETTES.kit, (s) => s.shirt.primary, (s, c) => (s.shirt.primary = c)));
-    identity.append(this.swatches("Mangas", PALETTES.kit, (s) => s.shirt.secondary, (s, c) => (s.shirt.secondary = c)));
+    identity.append(this.swatches("Cor das mangas", PALETTES.kit, (s) => s.shirt.secondary, (s, c) => (s.shirt.secondary = c)));
+    identity.append(
+      this.chips("Mangas", SLEEVE_LENGTHS, SLEEVE_LABELS, (s) => s.shirt.sleeves, (s, v) => (s.shirt.sleeves = v)),
+    );
 
     const look = this.section("Visual");
     look.append(this.swatches("Pele", PALETTES.skin, (s) => s.skinColor, (s, c) => (s.skinColor = c)));
-    look.append(this.hairStyles());
+    look.append(this.chips("Cabelo", HAIR_STYLES, HAIR_STYLE_LABELS, (s) => s.hair.style, (s, v) => (s.hair.style = v)));
     look.append(this.swatches("Cor do cabelo", PALETTES.hair, (s) => s.hair.color, (s, c) => (s.hair.color = c)));
 
     const kit = this.section("Uniforme");
     kit.append(this.swatches("Calção", PALETTES.kit, (s) => s.shortsColor, (s, c) => (s.shortsColor = c)));
+    kit.append(this.swatches("Meião", PALETTES.kit, (s) => s.socksColor, (s, c) => (s.socksColor = c)));
     kit.append(this.swatches("Chuteira", PALETTES.kit, (s) => s.bootsColor, (s, c) => (s.bootsColor = c)));
     kit.append(this.glovesToggle());
 
@@ -180,17 +186,22 @@ export class BuilderPanel {
     return group;
   }
 
-  private hairStyles(): HTMLElement {
+  /** Grupo de opções de texto, uma selecionada por vez. */
+  private chips<T extends string>(
+    label: string,
+    values: readonly T[],
+    labels: Record<T, string>,
+    get: (s: CharacterSpec) => T,
+    set: (s: CharacterSpec, value: T) => void,
+  ): HTMLElement {
     const group = el("div", "option-group");
-    group.append(el("span", "option-label", "Cabelo"));
+    group.append(el("span", "option-label", label));
     const row = el("div", "chip-row");
-    const buttons = HAIR_STYLES.map((style) =>
-      button(HAIR_STYLE_LABELS[style], "chip", () => this.update((s) => (s.hair.style = style))),
-    );
+    const buttons = values.map((value) => button(labels[value], "chip", () => this.update((s) => set(s, value))));
     row.append(...buttons);
     group.append(row);
     this.refreshers.push(() =>
-      buttons.forEach((btn, i) => btn.classList.toggle("is-selected", HAIR_STYLES[i] === this.spec.hair.style)),
+      buttons.forEach((btn, i) => btn.classList.toggle("is-selected", values[i] === get(this.spec))),
     );
     return group;
   }

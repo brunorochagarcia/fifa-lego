@@ -7,7 +7,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
-import type { CharacterSpec, HairStyle } from "./spec";
+import type { CharacterSpec, HairStyle, SleeveLength } from "./spec";
 
 /**
  * Articulações animáveis do boneco. Convenções (o boneco olha para +z):
@@ -33,6 +33,7 @@ interface FigureMaterials {
   shirtPrimary: StandardMaterial;
   shirtSecondary: StandardMaterial;
   shorts: StandardMaterial;
+  socks: StandardMaterial;
   boots: StandardMaterial;
   hands: StandardMaterial;
   dark: StandardMaterial;
@@ -49,6 +50,10 @@ export class BlockFigure {
   private readonly scene: Scene;
   private readonly materials: FigureMaterials;
   private readonly hairParts = new Map<HairStyle, Mesh[]>();
+  private readonly sleeveParts = new Map<SleeveLength, Mesh[]>([
+    ["curta", []],
+    ["longa", []],
+  ]);
   private readonly headStud: Mesh;
   private readonly backTexture: DynamicTexture;
   private readonly frontTexture: DynamicTexture;
@@ -95,6 +100,7 @@ export class BlockFigure {
     m.shirtPrimary.diffuseColor = Color3.FromHexString(spec.shirt.primary);
     m.shirtSecondary.diffuseColor = Color3.FromHexString(spec.shirt.secondary);
     m.shorts.diffuseColor = Color3.FromHexString(spec.shortsColor);
+    m.socks.diffuseColor = Color3.FromHexString(spec.socksColor);
     m.boots.diffuseColor = Color3.FromHexString(spec.bootsColor);
     m.hands.diffuseColor = Color3.FromHexString(spec.gloves ? GLOVES_COLOR : spec.skinColor);
 
@@ -102,6 +108,10 @@ export class BlockFigure {
       for (const part of parts) part.setEnabled(style === spec.hair.style);
     }
     this.headStud.setEnabled(spec.hair.style === "careca");
+
+    for (const [length, parts] of this.sleeveParts) {
+      for (const part of parts) part.setEnabled(length === spec.shirt.sleeves);
+    }
 
     this.drawJersey(spec);
   }
@@ -116,7 +126,12 @@ export class BlockFigure {
 
   private createLeg(name: string, parent: TransformNode, x: number): TransformNode {
     const hip = this.node(name, parent, x, 0.9, 0);
-    this.box(`${name}-leg`, hip, { width: 0.36, height: 0.76, depth: 0.4 }, this.materials.shorts, 0, -0.42, 0);
+    const m = this.materials;
+    // De cima para baixo: calção, joelho, meião (com punho), chuteira.
+    this.box(`${name}-shorts`, hip, { width: 0.39, height: 0.24, depth: 0.42 }, m.shorts, 0, -0.12, 0);
+    this.box(`${name}-knee`, hip, { width: 0.33, height: 0.22, depth: 0.36 }, m.skin, 0, -0.33, 0);
+    this.box(`${name}-sock`, hip, { width: 0.35, height: 0.36, depth: 0.38 }, m.socks, 0, -0.62, 0);
+    this.box(`${name}-sock-cuff`, hip, { width: 0.37, height: 0.06, depth: 0.4 }, m.socks, 0, -0.46, 0);
     this.box(`${name}-boot`, hip, { width: 0.38, height: 0.1, depth: 0.48 }, this.materials.boots, 0, -0.85, 0.04);
     return hip;
   }
@@ -140,10 +155,20 @@ export class BlockFigure {
 
   private createArm(name: string, torso: TransformNode, x: number): TransformNode {
     const shoulder = this.node(name, torso, x, 0.62, 0);
-    const sleeve = MeshBuilder.CreateCylinder(`${name}-sleeve`, { diameter: 0.2, height: 0.52, tessellation: 16 }, this.scene);
-    sleeve.parent = shoulder;
-    sleeve.position.y = -0.22;
-    sleeve.material = this.materials.shirtSecondary;
+    const m = this.materials;
+    const cylinder = (part: string, diameter: number, height: number, y: number, material: StandardMaterial): Mesh => {
+      const mesh = MeshBuilder.CreateCylinder(`${name}-${part}`, { diameter, height, tessellation: 16 }, this.scene);
+      mesh.parent = shoulder;
+      mesh.position.y = y;
+      mesh.material = material;
+      return mesh;
+    };
+
+    this.sleeveParts.get("longa")?.push(cylinder("sleeve-long", 0.2, 0.52, -0.22, m.shirtSecondary));
+    this.sleeveParts.get("curta")?.push(
+      cylinder("sleeve-short", 0.23, 0.22, -0.07, m.shirtSecondary),
+      cylinder("forearm", 0.18, 0.32, -0.32, m.skin),
+    );
 
     const hand = MeshBuilder.CreateCylinder(`${name}-hand`, { diameter: 0.17, height: 0.12, tessellation: 16 }, this.scene);
     hand.parent = shoulder;
@@ -287,6 +312,7 @@ export class BlockFigure {
       shirtPrimary: plastic("shirtPrimary"),
       shirtSecondary: plastic("shirtSecondary"),
       shorts: plastic("shorts"),
+      socks: plastic("socks"),
       boots: plastic("boots"),
       hands: plastic("hands"),
       dark,

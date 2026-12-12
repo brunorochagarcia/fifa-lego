@@ -14,14 +14,23 @@ export const HAIR_STYLE_LABELS: Record<HairStyle, string> = {
   bone: "Boné",
 };
 
+export const SLEEVE_LENGTHS = ["curta", "longa"] as const;
+export type SleeveLength = (typeof SLEEVE_LENGTHS)[number];
+
+export const SLEEVE_LABELS: Record<SleeveLength, string> = {
+  curta: "Manga curta",
+  longa: "Manga longa",
+};
+
 export interface CharacterSpec {
   version: 1;
   name: string;
   number: number;
   skinColor: string;
   hair: { style: HairStyle; color: string };
-  shirt: { primary: string; secondary: string };
+  shirt: { primary: string; secondary: string; sleeves: SleeveLength };
   shortsColor: string;
+  socksColor: string;
   bootsColor: string;
   gloves: boolean;
 }
@@ -45,8 +54,9 @@ export const DEFAULT_CHARACTER: CharacterSpec = {
   number: 10,
   skinColor: "#ffd23f",
   hair: { style: "curto", color: "#4a2c17" },
-  shirt: { primary: "#fcbf49", secondary: "#2a9d3f" },
+  shirt: { primary: "#fcbf49", secondary: "#2a9d3f", sleeves: "curta" },
   shortsColor: "#1d4ed8",
+  socksColor: "#ffffff",
   bootsColor: "#1b1b1b",
   gloves: false,
 };
@@ -64,8 +74,9 @@ export function randomCharacter(): CharacterSpec {
     number: 1 + Math.floor(Math.random() * 30),
     skinColor: pick(PALETTES.skin),
     hair: { style: pick(HAIR_STYLES), color: pick(PALETTES.hair) },
-    shirt: { primary: pick(PALETTES.kit), secondary: pick(PALETTES.kit) },
+    shirt: { primary: pick(PALETTES.kit), secondary: pick(PALETTES.kit), sleeves: pick(SLEEVE_LENGTHS) },
     shortsColor: pick(PALETTES.kit),
+    socksColor: pick(PALETTES.kit),
     bootsColor: pick(PALETTES.kit),
     gloves: Math.random() < 0.15,
   };
@@ -104,14 +115,22 @@ export function parseCharacterSpec(value: unknown): CharacterSpec | null {
   if (!shirt || !isColor(shirt.primary) || !isColor(shirt.secondary)) return null;
   if (typeof v.gloves !== "boolean") return null;
 
+  // Campos adicionados depois da primeira versão: bonecos salvos antes
+  // deles recebem o valor padrão em vez de serem descartados.
+  const sleeves = SLEEVE_LENGTHS.includes(shirt.sleeves as SleeveLength)
+    ? (shirt.sleeves as SleeveLength)
+    : DEFAULT_CHARACTER.shirt.sleeves;
+  const socksColor = isColor(v.socksColor) ? v.socksColor : DEFAULT_CHARACTER.socksColor;
+
   return {
     version: 1,
     name: sanitizeName(v.name),
     number: clampNumber(v.number),
     skinColor: v.skinColor,
     hair: { style: hair.style as HairStyle, color: hair.color },
-    shirt: { primary: shirt.primary, secondary: shirt.secondary },
+    shirt: { primary: shirt.primary, secondary: shirt.secondary, sleeves },
     shortsColor: v.shortsColor,
+    socksColor,
     bootsColor: v.bootsColor,
     gloves: v.gloves,
   };
