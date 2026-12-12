@@ -24,4 +24,11 @@ Abra `http://localhost:5173`. Para testar no iPad, na mesma rede Wi-Fi, abra `ht
 | `src/animation` | Mola amortecida (`Spring.ts`) e animações emborrachadas (`RubberAnimator.ts`) |
 | `src/scene` | Cena de vitrine: placa de blocos, luzes, sombra, câmera orbital |
 | `src/ui` | Painel de montagem em HTML |
-| `src/storage` | Salvar/carregar o boneco no aparelho |
+| `src/roster` | Elenco: lista de jogadores salvos (pasta do projeto ou navegador) |
+| `server` | API do elenco no servidor de desenvolvimento |
+
+## Onde o elenco fica salvo
+
+Com `npm run dev` (ou `npm run preview`), cada jogador vira um arquivo `data/players/<id>.json` nesta pasta — inclusive os criados pelo iPad na rede local. A pasta está no `.gitignore`.
+
+Sem o servidor (site estático publicado), o elenco cai para o armazenamento do navegador.

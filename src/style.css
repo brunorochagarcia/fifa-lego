@@ -188,6 +188,21 @@ button {
   font-weight: 800;
 }
 
+.action.danger {
+  background: #b42318;
+}
+
+.roster-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.roster-item {
+  border-left: 10px solid var(--kit, var(--line));
+}
+
 .panel-status {
   min-height: 1.2em;
   margin: 10px 0 0;

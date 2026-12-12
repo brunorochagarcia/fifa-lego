@@ -12,13 +12,17 @@ import {
   sanitizeName,
   type CharacterSpec,
 } from "../character/spec";
+import type { PlayerRecord } from "../roster/types";
 
 export interface BuilderPanelEvents {
   onChange(spec: CharacterSpec): void;
   onAnimate(animation: AnimationName): void;
   onRandom(): CharacterSpec;
-  onSave(spec: CharacterSpec): boolean;
-  onLoad(): CharacterSpec | null;
+  /** Salva o boneco atual no elenco (cria ou atualiza). */
+  onSave(spec: CharacterSpec): void;
+  onSelectPlayer(id: string): void;
+  onNewPlayer(): void;
+  onDeletePlayer(): void;
 }
 
 /**
@@ -30,6 +34,7 @@ export class BuilderPanel {
   private readonly refreshers: Array<() => void> = [];
   private readonly status: HTMLElement;
   private readonly animationButtons = new Map<AnimationName, HTMLButtonElement>();
+  private readonly rosterList: HTMLElement;
 
   constructor(
     private readonly root: HTMLElement,
@@ -40,6 +45,20 @@ export class BuilderPanel {
     root.replaceChildren();
 
     root.append(el("h1", "panel-title", "Monte seu jogador"));
+
+    const roster = this.section("Elenco");
+    this.rosterList = el("div", "roster-list");
+    roster.append(this.rosterList);
+    const actions = el("div", "panel-actions");
+    actions.append(
+      button("💾 Salvar", "action", () => this.events.onSave(structuredClone(this.spec))),
+      button("🎲 Aleatório", "action", () => this.replaceSpec(this.events.onRandom())),
+      button("🗑️ Excluir", "action danger", () => this.events.onDeletePlayer()),
+    );
+    roster.append(actions);
+    this.status = el("p", "panel-status", "");
+    this.status.setAttribute("role", "status");
+    roster.append(this.status);
 
     const identity = this.section("Camisa");
     identity.append(this.nameAndNumber());
@@ -63,29 +82,31 @@ export class BuilderPanel {
     const moves = this.section("Animações");
     moves.append(this.animationRow());
 
-    const actions = el("div", "panel-actions");
-    actions.append(
-      button("🎲 Aleatório", "action", () => this.replaceSpec(this.events.onRandom())),
-      button("💾 Salvar", "action", () =>
-        this.showStatus(this.events.onSave(this.spec) ? "Jogador salvo!" : "Não foi possível salvar."),
-      ),
-      button("📂 Carregar", "action", () => {
-        const loaded = this.events.onLoad();
-        if (loaded) {
-          this.replaceSpec(loaded);
-          this.showStatus("Jogador carregado!");
-        } else {
-          this.showStatus("Nenhum jogador salvo.");
-        }
-      }),
-    );
-    root.append(actions);
-
-    this.status = el("p", "panel-status", "");
-    this.status.setAttribute("role", "status");
-    root.append(this.status);
-
     this.refreshAll();
+  }
+
+  /** Troca o boneco exibido no painel sem disparar onChange. */
+  setSpec(spec: CharacterSpec): void {
+    this.spec = structuredClone(spec);
+    this.refreshAll();
+  }
+
+  /** Desenha a lista do elenco; `selectedId` null = jogador novo, ainda não salvo. */
+  setRoster(players: PlayerRecord[], selectedId: string | null): void {
+    const items = players.map((player) => {
+      const label = `${player.spec.number} · ${player.spec.name || "SEM NOME"}`;
+      const item = button(label, "chip roster-item", () => this.events.onSelectPlayer(player.id));
+      item.style.setProperty("--kit", player.spec.shirt.primary);
+      item.classList.toggle("is-selected", player.id === selectedId);
+      return item;
+    });
+    const fresh = button("➕ Novo", "chip roster-item", () => this.events.onNewPlayer());
+    fresh.classList.toggle("is-selected", selectedId === null);
+    this.rosterList.replaceChildren(...items, fresh);
+  }
+
+  showStatus(message: string): void {
+    this.status.textContent = message;
   }
 
   setActiveAnimation(animation: AnimationName): void {
@@ -108,10 +129,6 @@ export class BuilderPanel {
 
   private refreshAll(): void {
     for (const refresh of this.refreshers) refresh();
-  }
-
-  private showStatus(message: string): void {
-    this.status.textContent = message;
   }
 
   // ---------------------------------------------------------------- blocos de UI
