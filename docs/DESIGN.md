@@ -1,6 +1,6 @@
 # Documento de Design — Jogo de futebol com bonecos de blocos
 
-> Status: concepção. Nenhum código ainda. Este documento registra as decisões tomadas e as que estão em aberto.
+> Status: **M0 quase concluído** (montagem de bonecos e times). Este documento registra as decisões tomadas, o roteiro e o que está em aberto. Última revisão: 12/12/2026.
 
 ## 1. Visão
 
@@ -18,6 +18,8 @@ Jogo de futebol para navegador, jogável em notebook e tablet (iPad), para crian
 | Modo de jogo | Apenas contra IA, por enquanto (sem online) |
 | Personagens | Bonecos de blocos com membros "de borracha", personalizáveis |
 | Renderização | **3D low-poly** com **Babylon.js** + TypeScript + Vite |
+| Times | Cada time tem **7 vagas** (vaga 1 = goleiro); jogadores são salvos **um a um**, na vaga |
+| Armazenamento | Arquivos JSON em `data/teams` e `data/players`, gravados pelo servidor de desenvolvimento e **versionados no git**; sem servidor, cai para o navegador |
 
 ## 3. Controles
 
@@ -85,14 +87,16 @@ Princípio central: **a simulação não sabe como é desenhada.**
 | Encaixe | Exemplos de peça |
 |---|---|
 | Cabeça | rosto (textura), cor da pele |
-| Cabelo / acessório | estilos de cabelo, faixa, boné |
+| Cabelo / acessório | careca, curto, cacheado, moicano, médio, comprido, cachos longos, boné |
 | Tronco | camisa do time (material com cor + número + nome) |
-| Braços / mãos | cor da manga, luvas (goleiro) |
-| Quadril / pernas | calção, meião |
+| Braços / mãos | manga curta ou longa, cor da manga, luvas (goleiro) |
+| Quadril / pernas | calção (com joelho à mostra) ou calça (goleiro), meião |
 | Pés | chuteira |
 
 - Uniformes são **materiais parametrizados** (cores primária/secundária, número), não modelos novos.
-- Personalização = escolher uma peça por encaixe + cores. O boneco é descrito por um pequeno objeto de dados, salvo localmente.
+- Personalização = escolher uma peça por encaixe + cores. O boneco é descrito por um pequeno objeto de dados (`CharacterSpec`).
+- Variantes de uma parte (manga, pernas, cabelo) são criadas uma vez e apenas ligadas/desligadas.
+- Campos novos recebem valor padrão ao carregar bonecos antigos (nenhum boneco salvo é descartado).
 - Primeiras peças podem ser **primitivas** (caixas, cilindros) e trocadas por modelos (glTF) depois sem mudar o resto.
 
 **Animação "emborrachada" (procedural)**
@@ -106,24 +110,36 @@ Princípio central: **a simulação não sabe como é desenhada.**
 Carregamento → Menu → Escolha/personalização de times → Partida → Intervalo → Resultado → Torneio. Progresso salvo localmente (sem contas online).
 
 ### 4.7 Dados
-Times, formações, atributos, dificuldades e mapeamento de controles em arquivos de configuração.
+- **Times:** `data/teams/<id>.json` (id, nome).
+- **Jogadores:** `data/players/<id>.json` (boneco + time + vaga). Um arquivo por jogador: salvar um não mexe nos outros, e o `git diff` mostra só o que mudou.
+- As regras do elenco (7 vagas, uma por jogador, excluir time apaga os jogadores) ficam no `RosterService`, no cliente; o servidor só valida o formato de cada arquivo.
+- Formações, atributos, dificuldades e mapeamento de controles: arquivos de configuração (a partir do M4/M5).
 
 ## 5. Roteiro
 
-| Marco | Entrega |
-|---|---|
-| M0 Char Build | Visualizador 3D do boneco de blocos: montagem por encaixes, troca de peças e cores, uniforme com número/nome, câmera orbital (toque e mouse), prévia das animações "emborrachadas" (parado, correndo, chute, comemoração), salvar/carregar localmente. Valida a stack (Vite + Babylon.js + TS) no iPad. |
-| M1 Sandbox | Cena 3D com campo, bola com altura e sombra, 1 boneco de primitivas com corrida "emborrachada" no joystick, câmera lateral. Testado no iPad. |
-| M2 Futebol mínimo | 2v2, passe, chute com força, gol, placar. |
-| M3 Regras | Linhas, lateral, escanteio, tiro de meta, saída, relógio. |
-| M4 7v7 + IA | Formação, comportamentos, goleiro, troca de jogador. |
-| M5 Controles completos | Botões contextuais, gamepad, teclado, assistências, minimapa. |
-| M6 Jogo | Menus, personalização, torneio, salvamento, áudio. |
+| Marco | Entrega | Situação |
+|---|---|---|
+| **M0 Char Build** | Visualizador 3D do boneco de blocos: montagem por encaixes, peças e cores, uniforme com nome/número, câmera orbital, prévia das animações "emborrachadas". **Times com 7 vagas**, jogadores salvos um a um em `data/`, aviso de alterações não salvas. | Quase pronto (ver §5.1) |
+| **M1 Sandbox** | Cena 3D com campo, bola com altura e sombra, câmera lateral de transmissão. **Um jogador do time salvo** correndo "emborrachado" no joystick e no teclado. Início da camada de **intenções** (input → "mover", "chutar"). Testado no iPad. | Próximo |
+| **M2 Futebol mínimo** | 2v2 com jogadores de **dois times salvos**: passe, chute com força, gol, placar. | — |
+| **M3 Regras** | Linhas, lateral, escanteio, tiro de meta, saída, relógio. | — |
+| **M4 7v7 + IA** | As **vagas viram posições** da formação do time; comportamentos, goleiro, troca de jogador. | — |
+| **M5 Controles completos** | Botões contextuais, gamepad, teclado, assistências, minimapa. | — |
+| **M6 Jogo** | Menus, escolha dos dois times da partida, torneio, áudio. (Personalização e salvamento já entregues no M0.) | — |
+
+### 5.1 Para fechar o M0
+
+- [ ] **Mola amortecida** (`src/animation/Spring.ts`, `TODO(human)`): sem ela não há o efeito de borracha, que o M1 reutiliza na corrida.
+- [ ] **Teste no iPad real:** girar/zoom por toque, painel em retrato, salvar pela rede local, desempenho.
+- [ ] **Uniforme do time** (opcional): cores de linha e de goleiro definidas no time e aplicadas aos 7 jogadores.
+- [ ] **Integrar na `main` e enviar ao GitHub** a branch `feat/m0-char-build`.
 
 ## 6. Em aberto
 
-- Formação padrão do 7v7.
-- Nome definitivo do projeto (ver §7).
+- **Formação padrão do 7v7** (proposta: 2-3-1) e se cada time pode escolher a sua. O formato de dados deve permitir formação por time desde já, para não refazer os dados no M4.
+- **Tempo de partida:** proposta de 3 a 5 minutos, configurável.
+- **Uniforme do time** × cores por jogador: qual prevalece numa partida.
+- Nome definitivo do projeto e uso de nomes de jogadores reais no elenco (só relevante se publicado; ver §7).
 
 ## 7. Cuidados (se um dia for publicado)
 
