@@ -232,6 +232,12 @@ select.text-input,
   display: none;
 }
 
+.panel-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
 .lab-link {
   display: inline-block;
   margin-bottom: 12px;
@@ -273,4 +279,163 @@ select.text-input,
   margin: 10px 0 0;
   font-weight: 700;
   text-align: center;
+}
+
+/* ------------------------------------------------------------------ campo (M1) */
+
+#app.game {
+  position: relative;
+}
+
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none; /* o HUD não rouba toques; só suas peças recebem */
+}
+
+.hud-top {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  left: calc(10px + env(safe-area-inset-left));
+  right: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+}
+
+.hud-chip {
+  pointer-events: auto;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--panel-bg);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.hud-select {
+  max-width: 260px;
+}
+
+.hud-help {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 45%);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+@media (pointer: coarse) {
+  .hud-help {
+    display: none;
+  }
+}
+
+.joystick-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 50%;
+  height: 70%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.joystick-base {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  margin: -70px 0 0 -70px;
+  border-radius: 50%;
+  border: 3px solid rgb(255 255 255 / 70%);
+  background: rgb(0 0 0 / 18%);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.joystick-base.is-active {
+  opacity: 1;
+}
+
+.joystick-knob {
+  position: absolute;
+  left: 40px;
+  top: 40px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid var(--ink);
+}
+
+.kick-button {
+  position: absolute;
+  right: calc(28px + env(safe-area-inset-right));
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  border: 4px solid var(--ink);
+  background: var(--accent);
+  font-size: 3rem;
+  pointer-events: auto;
+  touch-action: none;
+  box-shadow: 0 6px 0 var(--ink);
+}
+
+.kick-button.is-pressed {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.power-bar {
+  position: absolute;
+  left: -40px;
+  top: -14px;
+  width: 80px;
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 85%);
+  overflow: hidden;
+  display: none;
+}
+
+.power-bar.is-visible {
+  display: block;
+}
+
+.power-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #36b14a, #f2b705 60%, #e03131);
+}
+
+.goal-banner {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.4);
+  padding: 12px 36px;
+  border: 5px solid var(--ink);
+  border-radius: 20px;
+  background: var(--accent);
+  font-size: clamp(2.5rem, 9vw, 5rem);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  opacity: 0;
+  transition:
+    transform 0.35s cubic-bezier(0.2, 1.6, 0.4, 1),
+    opacity 0.2s;
+}
+
+.goal-banner.is-visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
 }

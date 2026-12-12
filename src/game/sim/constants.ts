@@ -1,0 +1,90 @@
+/**
+ * Números do jogo, em metros e segundos (1 unidade = 1 metro).
+ * O campo fica deitado no eixo x (comprimento) e z (largura); y é a altura.
+ */
+
+export const PITCH = {
+  /** Campo de society/7v7: 50 × 30 m. */
+  halfLength: 25,
+  halfWidth: 15,
+  /** Distância das linhas até a mureta que segura a bola. */
+  boardMarginX: 3,
+  boardMarginZ: 2,
+  centerCircleRadius: 5,
+  penaltyAreaDepth: 8,
+  penaltyAreaHalfWidth: 8,
+  goalAreaDepth: 3,
+  goalAreaHalfWidth: 4.5,
+  penaltySpot: 7,
+} as const;
+
+/** Mureta em volta do campo (a bola quica nela). */
+export const BOARDS = {
+  x: PITCH.halfLength + PITCH.boardMarginX,
+  z: PITCH.halfWidth + PITCH.boardMarginZ,
+} as const;
+
+export const GOAL = {
+  halfWidth: 2.5,
+  height: 2,
+  depth: 1.5,
+  /** Raio das traves e do travessão. */
+  postRadius: 0.06,
+} as const;
+
+export const BALL = {
+  /** Maior que a real (0,11 m) para ser fácil de ver, como nos jogos de console. */
+  radius: 0.16,
+  gravity: 9.81,
+  /** Quanto da velocidade vertical sobra no quique na grama. */
+  groundBounce: 0.55,
+  postBounce: 0.6,
+  boardBounce: 0.5,
+  /** Resistência do ar, cresce com o quadrado da velocidade. */
+  airDrag: 0.012,
+  /** Freio ao rolar: uma parte proporcional à velocidade e outra fixa. */
+  rollingFriction: 0.45,
+  rollingDeceleration: 0.35,
+} as const;
+
+export const PLAYER = {
+  /** Altura do boneco e raio do "cilindro" do corpo. */
+  height: 1.7,
+  radius: 0.32,
+  maxSpeed: 6.5,
+  dribbleSpeed: 5.6,
+  acceleration: 30,
+  turnRate: 12,
+  /** Com a bola no pé, vira um pouco mais devagar (para a bola acompanhar). */
+  dribbleTurnRate: 8,
+  /** Distância do centro do jogador até onde a bola fica ao conduzir. */
+  footReach: 0.62,
+} as const;
+
+export const KICK = {
+  /** Tempo segurando o botão para encher a barra de força. */
+  chargeTime: 0.9,
+  /** Do soltar o botão até o pé tocar a bola (bate com a animação). */
+  windup: 0.12,
+  duration: 0.4,
+  minSpeed: 8,
+  maxSpeed: 24,
+  /** Até onde o pé alcança a bola no momento do chute. */
+  reach: 1.0,
+  /** Depois do chute, o jogador não "gruda" a bola de novo por este tempo. */
+  controlCooldown: 0.35,
+} as const;
+
+export const DRIBBLE = {
+  /** Bola mais longe que isso do pé não está sob controle. */
+  controlRadius: 0.9,
+  maxHeight: 0.45,
+  /** Bola chegando mais rápido que isso (em relação ao jogador) quica no corpo. */
+  maxRelativeSpeed: 7,
+  /** Força com que o pé "puxa" a bola para o lugar dela. */
+  pull: 12,
+  grip: 25,
+} as const;
+
+/** Passo fixo da simulação: 60 vezes por segundo, igual em qualquer aparelho. */
+export const SIM_STEP = 1 / 60;

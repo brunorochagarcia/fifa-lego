@@ -18,6 +18,7 @@ Jogo de futebol para navegador, jogável em notebook e tablet (iPad), para crian
 | Modo de jogo | Apenas contra IA, por enquanto (sem online) |
 | Personagens | Bonecos de blocos com membros "de borracha", personalizáveis |
 | Renderização | **3D low-poly** com **Babylon.js** + TypeScript + Vite |
+| Escala | **1 unidade = 1 metro** no jogo: boneco com ~1,7 m, campo de 50 × 30 m |
 | Times | Cada time tem **7 vagas** (vaga 1 = goleiro); jogadores são salvos **um a um**, na vaga |
 | Armazenamento | Arquivos JSON em `data/teams` e `data/players`, gravados pelo servidor de desenvolvimento e **versionados no git**; sem servidor, cai para o navegador |
 
@@ -120,7 +121,7 @@ Carregamento → Menu → Escolha/personalização de times → Partida → Inte
 | Marco | Entrega | Situação |
 |---|---|---|
 | **M0 Char Build** | Visualizador 3D do boneco de blocos: montagem por encaixes, peças e cores, uniforme com nome/número, câmera orbital, prévia das animações "emborrachadas". **Times com 7 vagas**, jogadores salvos um a um em `data/`, aviso de alterações não salvas. Laboratório da bola. | Concluído (ver §5.1) |
-| **M1 Sandbox** | Cena 3D com campo, bola com altura e sombra, câmera lateral de transmissão. **Um jogador do time salvo** correndo "emborrachado" no joystick e no teclado. Início da camada de **intenções** (input → "mover", "chutar"). **Primeiro teste no iPad real**, incluindo as telas do M0. | Próximo |
+| **M1 Sandbox** | Cena 3D com campo, bola com altura e sombra, câmera lateral de transmissão. **Um jogador do time salvo** correndo "emborrachado" no joystick e no teclado, **conduzindo e chutando a bola** (sem placar nem regras; o gol com placar fica no M2). Início da camada de **intenções** (input → "mover", "chutar"). **Primeiro teste no iPad real**, incluindo as telas do M0. | Em andamento: campo jogável (`campo.html`); falta o iPad |
 | **M2 Futebol mínimo** | 2v2 com jogadores de **dois times salvos**: passe, chute com força, gol, placar. | — |
 | **M3 Regras** | Linhas, lateral, escanteio, tiro de meta, saída, relógio. | — |
 | **M4 7v7 + IA** | As **vagas viram posições** da formação do time; comportamentos, goleiro, troca de jogador. | — |

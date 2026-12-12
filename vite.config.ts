@@ -7,9 +7,9 @@ export default defineConfig({
     dataApi("data"),
   ],
   build: {
-    // Duas páginas: o montador (index) e o laboratório da bola.
+    // Três páginas: o montador (index), o laboratório da bola e o campo.
     rolldownOptions: {
-      input: { main: "index.html", lab: "lab.html" },
+      input: { main: "index.html", lab: "lab.html", campo: "campo.html" },
     },
   },
   server: {

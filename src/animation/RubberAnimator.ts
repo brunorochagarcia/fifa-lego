@@ -56,6 +56,8 @@ const MAX_FRAME_DT = 1 / 20;
 export class RubberAnimator {
   private action: AnimationName = "idle";
   private time = 0;
+  /** Velocidade da animação: 2 = o dobro (chute rápido do jogo, corrida acelerada). */
+  private rate = 1;
   private readonly springs: Record<Channel, Spring>;
 
   constructor(private readonly joints: FigureJoints) {
@@ -79,9 +81,15 @@ export class RubberAnimator {
     }
   }
 
-  play(action: AnimationName): void {
+  play(action: AnimationName, rate = 1): void {
     this.action = action;
     this.time = 0;
+    this.rate = rate;
+  }
+
+  /** Muda a velocidade sem reiniciar (ex.: passada da corrida acompanha a velocidade do jogador). */
+  setRate(rate: number): void {
+    this.rate = rate;
   }
 
   update(frameDt: number): void {
@@ -89,7 +97,7 @@ export class RubberAnimator {
     while (remaining > 1e-6) {
       const h = Math.min(SUBSTEP, remaining);
       remaining -= h;
-      this.time += h;
+      this.time += h * this.rate;
 
       if (this.action === "kick" && this.time >= KICK_DURATION) this.play("idle");
 
