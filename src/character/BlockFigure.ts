@@ -7,7 +7,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
-import type { CharacterSpec, HairStyle, SleeveLength } from "./spec";
+import type { CharacterSpec, HairStyle, Legwear, SleeveLength } from "./spec";
 
 /**
  * Articulações animáveis do boneco. Convenções (o boneco olha para +z):
@@ -53,6 +53,10 @@ export class BlockFigure {
   private readonly sleeveParts = new Map<SleeveLength, Mesh[]>([
     ["curta", []],
     ["longa", []],
+  ]);
+  private readonly legParts = new Map<Legwear, Mesh[]>([
+    ["calcao", []],
+    ["calca", []],
   ]);
   private readonly headStud: Mesh;
   private readonly backTexture: DynamicTexture;
@@ -109,6 +113,10 @@ export class BlockFigure {
     }
     this.headStud.setEnabled(spec.hair.style === "careca");
 
+    for (const [legwear, parts] of this.legParts) {
+      for (const part of parts) part.setEnabled(legwear === spec.legwear);
+    }
+
     for (const [length, parts] of this.sleeveParts) {
       for (const part of parts) part.setEnabled(length === spec.shirt.sleeves);
     }
@@ -127,11 +135,18 @@ export class BlockFigure {
   private createLeg(name: string, parent: TransformNode, x: number): TransformNode {
     const hip = this.node(name, parent, x, 0.9, 0);
     const m = this.materials;
-    // De cima para baixo: calção, joelho, meião (com punho), chuteira.
-    this.box(`${name}-shorts`, hip, { width: 0.39, height: 0.24, depth: 0.42 }, m.shorts, 0, -0.12, 0);
-    this.box(`${name}-knee`, hip, { width: 0.33, height: 0.22, depth: 0.36 }, m.skin, 0, -0.33, 0);
-    this.box(`${name}-sock`, hip, { width: 0.35, height: 0.36, depth: 0.38 }, m.socks, 0, -0.62, 0);
-    this.box(`${name}-sock-cuff`, hip, { width: 0.37, height: 0.06, depth: 0.4 }, m.socks, 0, -0.46, 0);
+    // Calção, de cima para baixo: calção, joelho, meião (com punho).
+    this.legParts.get("calcao")?.push(
+      this.box(`${name}-shorts`, hip, { width: 0.39, height: 0.24, depth: 0.42 }, m.shorts, 0, -0.12, 0),
+      this.box(`${name}-knee`, hip, { width: 0.33, height: 0.22, depth: 0.36 }, m.skin, 0, -0.33, 0),
+      this.box(`${name}-sock`, hip, { width: 0.35, height: 0.36, depth: 0.38 }, m.socks, 0, -0.62, 0),
+      this.box(`${name}-sock-cuff`, hip, { width: 0.37, height: 0.06, depth: 0.4 }, m.socks, 0, -0.46, 0),
+    );
+    // Calça de goleiro: até a chuteira, com um pouco do meião aparecendo no tornozelo.
+    this.legParts.get("calca")?.push(
+      this.box(`${name}-pants`, hip, { width: 0.39, height: 0.7, depth: 0.42 }, m.shorts, 0, -0.35, 0),
+      this.box(`${name}-ankle-sock`, hip, { width: 0.35, height: 0.1, depth: 0.38 }, m.socks, 0, -0.75, 0),
+    );
     this.box(`${name}-boot`, hip, { width: 0.38, height: 0.1, depth: 0.48 }, this.materials.boots, 0, -0.85, 0.04);
     return hip;
   }

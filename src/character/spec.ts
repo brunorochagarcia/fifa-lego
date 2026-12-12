@@ -35,6 +35,14 @@ export const SLEEVE_LABELS: Record<SleeveLength, string> = {
   longa: "Manga longa",
 };
 
+export const LEGWEAR = ["calcao", "calca"] as const;
+export type Legwear = (typeof LEGWEAR)[number];
+
+export const LEGWEAR_LABELS: Record<Legwear, string> = {
+  calcao: "Calção",
+  calca: "Calça",
+};
+
 export interface CharacterSpec {
   version: 1;
   name: string;
@@ -42,6 +50,8 @@ export interface CharacterSpec {
   skinColor: string;
   hair: { style: HairStyle; color: string };
   shirt: { primary: string; secondary: string; sleeves: SleeveLength };
+  /** Calção (linha) ou calça comprida (goleiro). A cor é shortsColor. */
+  legwear: Legwear;
   shortsColor: string;
   socksColor: string;
   bootsColor: string;
@@ -68,6 +78,7 @@ export const DEFAULT_CHARACTER: CharacterSpec = {
   skinColor: "#ffd23f",
   hair: { style: "curto", color: "#4a2c17" },
   shirt: { primary: "#fcbf49", secondary: "#2a9d3f", sleeves: "curta" },
+  legwear: "calcao",
   shortsColor: "#1d4ed8",
   socksColor: "#ffffff",
   bootsColor: "#1b1b1b",
@@ -88,6 +99,7 @@ export function randomCharacter(): CharacterSpec {
     skinColor: pick(PALETTES.skin),
     hair: { style: pick(HAIR_STYLES), color: pick(PALETTES.hair) },
     shirt: { primary: pick(PALETTES.kit), secondary: pick(PALETTES.kit), sleeves: pick(SLEEVE_LENGTHS) },
+    legwear: Math.random() < 0.2 ? "calca" : "calcao",
     shortsColor: pick(PALETTES.kit),
     socksColor: pick(PALETTES.kit),
     bootsColor: pick(PALETTES.kit),
@@ -134,6 +146,7 @@ export function parseCharacterSpec(value: unknown): CharacterSpec | null {
     ? (shirt.sleeves as SleeveLength)
     : DEFAULT_CHARACTER.shirt.sleeves;
   const socksColor = isColor(v.socksColor) ? v.socksColor : DEFAULT_CHARACTER.socksColor;
+  const legwear = LEGWEAR.includes(v.legwear as Legwear) ? (v.legwear as Legwear) : DEFAULT_CHARACTER.legwear;
 
   return {
     version: 1,
@@ -142,6 +155,7 @@ export function parseCharacterSpec(value: unknown): CharacterSpec | null {
     skinColor: v.skinColor,
     hair: { style: hair.style as HairStyle, color: hair.color },
     shirt: { primary: shirt.primary, secondary: shirt.secondary, sleeves },
+    legwear,
     shortsColor: v.shortsColor,
     socksColor,
     bootsColor: v.bootsColor,

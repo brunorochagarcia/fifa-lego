@@ -2,6 +2,8 @@ import { ANIMATIONS, ANIMATION_LABELS, type AnimationName } from "../animation/R
 import {
   HAIR_STYLES,
   HAIR_STYLE_LABELS,
+  LEGWEAR,
+  LEGWEAR_LABELS,
   NAME_MAX_LENGTH,
   NUMBER_MAX,
   NUMBER_MIN,
@@ -74,7 +76,8 @@ export class BuilderPanel {
     look.append(this.swatches("Cor do cabelo", PALETTES.hair, (s) => s.hair.color, (s, c) => (s.hair.color = c)));
 
     const kit = this.section("Uniforme");
-    kit.append(this.swatches("Calção", PALETTES.kit, (s) => s.shortsColor, (s, c) => (s.shortsColor = c)));
+    kit.append(this.chips("Pernas", LEGWEAR, LEGWEAR_LABELS, (s) => s.legwear, (s, v) => (s.legwear = v)));
+    kit.append(this.swatches("Cor do calção / calça", PALETTES.kit, (s) => s.shortsColor, (s, c) => (s.shortsColor = c)));
     kit.append(this.swatches("Meião", PALETTES.kit, (s) => s.socksColor, (s, c) => (s.socksColor = c)));
     kit.append(this.swatches("Chuteira", PALETTES.kit, (s) => s.bootsColor, (s, c) => (s.bootsColor = c)));
     kit.append(this.glovesToggle());
