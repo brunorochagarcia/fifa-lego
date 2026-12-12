@@ -230,6 +230,18 @@ export class BlockFigure {
       cap("hair-long-cap"),
       this.box("hair-long-back", head, { width: 0.56, height: 0.42, depth: 0.14 }, hair, 0, 0.22, -0.2),
     ]);
+    // Liso até os ombros: painel atrás e mechas dos lados do rosto.
+    this.hairParts.set("comprido", [
+      cap("hair-straight-cap"),
+      this.box("hair-straight-back", head, { width: 0.58, height: 0.64, depth: 0.14 }, hair, 0, 0.11, -0.23),
+      this.box("hair-straight-left", head, { width: 0.08, height: 0.46, depth: 0.32 }, hair, -0.27, 0.17, -0.04),
+      this.box("hair-straight-right", head, { width: 0.08, height: 0.46, depth: 0.32 }, hair, 0.27, 0.17, -0.04),
+    ]);
+    this.hairParts.set("cacheado", [cap("hair-curly-cap"), this.curls("hair-curly", head, curlDome())]);
+    this.hairParts.set("cachos-longos", [
+      cap("hair-curly-long-cap"),
+      this.curls("hair-curly-long", head, [...curlDome(), ...curlCascade()]),
+    ]);
 
     const crown = MeshBuilder.CreateCylinder("cap-crown", { diameter: 0.56, height: 0.14, tessellation: 24 }, this.scene);
     crown.parent = head;
@@ -239,6 +251,21 @@ export class BlockFigure {
       crown,
       this.box("cap-brim", head, { width: 0.42, height: 0.03, depth: 0.24 }, hair, 0, 0.4, 0.33),
     ]);
+  }
+
+  /** Junta várias esferas (cachos) em uma malha só: 1 desenho por boneco, não dezenas. */
+  private curls(name: string, head: TransformNode, curls: Curl[]): Mesh {
+    const spheres = curls.map(({ position, diameter }, i) => {
+      const sphere = MeshBuilder.CreateSphere(`${name}-${i}`, { diameter, segments: 6 }, this.scene);
+      sphere.position.copyFrom(position);
+      return sphere;
+    });
+    const merged = Mesh.MergeMeshes(spheres, true);
+    if (!merged) throw new Error(`Falha ao montar ${name}.`);
+    merged.name = name;
+    merged.parent = head;
+    merged.material = this.materials.hair;
+    return merged;
   }
 
   /** Plano com textura dinâmica para nome/número. rotationY = PI vira o plano para frente. */
@@ -341,6 +368,55 @@ export class BlockFigure {
     mesh.material = material;
     return mesh;
   }
+}
+
+interface Curl {
+  position: Vector3;
+  diameter: number;
+}
+
+/** Variação de tamanho repetível (sem Math.random): o mesmo cabelo sempre igual. */
+function curlSize(i: number, base: number): number {
+  return base + 0.04 * ((i * 0.618034) % 1);
+}
+
+/** Cachos em cúpula sobre a cabeça, com um recorte livre para o rosto. */
+function curlDome(): Curl[] {
+  const center = new Vector3(0, 0.34, -0.02);
+  const radius = 0.29;
+  const count = 80;
+  const curls: Curl[] = [];
+  for (let i = 0; i < count; i++) {
+    // Pontos espalhados por igual numa esfera (espiral de Fibonacci).
+    const y = 1 - (2 * (i + 0.5)) / count;
+    const ring = Math.sqrt(1 - y * y);
+    const angle = i * Math.PI * (3 - Math.sqrt(5));
+    const dir = new Vector3(Math.sin(angle) * ring, y, Math.cos(angle) * ring);
+    const position = center.add(dir.scale(radius));
+    const isFace = dir.z > 0.35 && position.y < 0.44;
+    if (position.y < 0.2 || isFace) continue;
+    curls.push({ position, diameter: curlSize(i, 0.14) });
+  }
+  return curls;
+}
+
+/** Cachos caindo pelas costas e pelos lados até os ombros. */
+function curlCascade(): Curl[] {
+  const curls: Curl[] = [];
+  let i = 0;
+  for (let row = 0; row < 5; row++) {
+    const y = 0.25 - row * 0.09;
+    const offset = row % 2 === 0 ? 0 : 0.5;
+    // 0° = frente (+z), 180° = costas; deixa a frente livre para o rosto.
+    for (let step = 0; step < 11; step++) {
+      const degrees = 75 + (step + offset) * 21;
+      if (degrees > 285) continue;
+      const a = (degrees * Math.PI) / 180;
+      const r = 0.28 + 0.01 * row;
+      curls.push({ position: new Vector3(Math.sin(a) * r, y, Math.cos(a) * r), diameter: curlSize(i++, 0.15) });
+    }
+  }
+  return curls;
 }
 
 /** Escolhe tinta branca ou preta conforme a luminância da camisa. */

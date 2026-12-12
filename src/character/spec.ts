@@ -3,14 +3,27 @@
  * e, nos próximos marcos, o formato de cada jogador de um time.
  */
 
-export const HAIR_STYLES = ["careca", "curto", "moicano", "longo", "bone"] as const;
+// "longo" (exibido como "Médio") mantém a chave antiga para não quebrar bonecos salvos.
+export const HAIR_STYLES = [
+  "careca",
+  "curto",
+  "cacheado",
+  "moicano",
+  "longo",
+  "comprido",
+  "cachos-longos",
+  "bone",
+] as const;
 export type HairStyle = (typeof HAIR_STYLES)[number];
 
 export const HAIR_STYLE_LABELS: Record<HairStyle, string> = {
   careca: "Careca",
   curto: "Curto",
   moicano: "Moicano",
-  longo: "Longo",
+  cacheado: "Cacheado",
+  longo: "Médio",
+  comprido: "Comprido",
+  "cachos-longos": "Cachos longos",
   bone: "Boné",
 };
 
