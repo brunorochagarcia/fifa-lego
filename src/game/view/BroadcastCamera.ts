@@ -30,6 +30,11 @@ export class BroadcastCamera {
     this.place();
   }
 
+  /** Ponto do chão no centro da tela. */
+  get focusPoint(): Vector3 {
+    return this.focus;
+  }
+
   /** Direção para onde a câmera olha, achatada no chão (para traduzir o joystick). */
   get groundForward(): { x: number; z: number } {
     const forward = this.camera.getDirection(Vector3.Forward());

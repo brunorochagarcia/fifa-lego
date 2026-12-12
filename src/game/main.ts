@@ -9,19 +9,20 @@ import { InputController } from "./input/InputController";
 import { Sandbox } from "./sim/Sandbox";
 import { BallView } from "./view/BallView";
 import { BroadcastCamera } from "./view/BroadcastCamera";
+import { FieldShadows } from "./view/FieldShadows";
 import { createPitch } from "./view/PitchView";
 import { PlayerView } from "./view/PlayerView";
 
 const CHOSEN_PLAYER_KEY = "fifa-lego.campo.jogador";
+const SHADOW_MAP_SIZE = 2048;
 
 async function main(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>("#render-canvas");
   const hud = document.querySelector<HTMLElement>("#hud");
   if (!canvas || !hud) throw new Error("Estrutura da página incompleta.");
 
-  const { engine, scene, sun, shadows } = createStage(canvas);
-  // O sol ajusta a "caixa" da sombra para caber o jogador e a bola onde estiverem.
-  sun.autoCalcShadowZBounds = true;
+  const { engine, scene, sun, shadows } = createStage(canvas, SHADOW_MAP_SIZE);
+  const fieldShadows = new FieldShadows(sun, shadows);
 
   createPitch(scene);
   const broadcast = new BroadcastCamera(scene);
@@ -63,6 +64,7 @@ async function main(): Promise<void> {
     playerView.sync(sandbox, dt);
     ballView.sync(sandbox);
     broadcast.update(dt, sandbox.ball.position, sandbox.ball.velocity, sandbox.player.position);
+    fieldShadows.follow(broadcast.focusPoint, SHADOW_MAP_SIZE);
 
     // Barra de força em cima da cabeça do jogador enquanto segura o chute.
     const charge = sandbox.player.charge;
