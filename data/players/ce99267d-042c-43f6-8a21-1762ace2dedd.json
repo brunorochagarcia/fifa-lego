@@ -1,0 +1,26 @@
+{
+  "id": "ce99267d-042c-43f6-8a21-1762ace2dedd",
+  "teamId": "7772e7347980868230b88efc0eca4bc1",
+  "slot": 0,
+  "spec": {
+    "version": 1,
+    "name": "VOZINHA",
+    "number": 1,
+    "skinColor": "#d19a6a",
+    "hair": {
+      "style": "cacheado",
+      "color": "#4a2c17"
+    },
+    "shirt": {
+      "primary": "#38bdf8",
+      "secondary": "#38bdf8",
+      "sleeves": "longa"
+    },
+    "legwear": "calca",
+    "shortsColor": "#38bdf8",
+    "socksColor": "#38bdf8",
+    "bootsColor": "#38bdf8",
+    "gloves": true
+  },
+  "updatedAt": "2026-12-12T14:41:24.201Z"
+}

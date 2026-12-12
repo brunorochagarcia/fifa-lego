@@ -1,0 +1,26 @@
+{
+  "id": "f37710eeb262b00048e9b8c160224a35",
+  "teamId": "7772e7347980868230b88efc0eca4bc1",
+  "slot": 6,
+  "spec": {
+    "version": 1,
+    "name": "MESSI",
+    "number": 9,
+    "skinColor": "#d19a6a",
+    "hair": {
+      "style": "bone",
+      "color": "#4a2c17"
+    },
+    "shirt": {
+      "primary": "#1d4ed8",
+      "secondary": "#1d4ed8",
+      "sleeves": "longa"
+    },
+    "legwear": "calcao",
+    "shortsColor": "#1d4ed8",
+    "socksColor": "#38bdf8",
+    "bootsColor": "#2a9d3f",
+    "gloves": false
+  },
+  "updatedAt": "2026-12-12T14:41:30.034Z"
+}

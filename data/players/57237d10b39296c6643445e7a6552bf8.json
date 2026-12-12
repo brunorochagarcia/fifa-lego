@@ -1,0 +1,26 @@
+{
+  "id": "57237d10b39296c6643445e7a6552bf8",
+  "teamId": "7772e7347980868230b88efc0eca4bc1",
+  "slot": 2,
+  "spec": {
+    "version": 1,
+    "name": "ZLATAN",
+    "number": 10,
+    "skinColor": "#d19a6a",
+    "hair": {
+      "style": "comprido",
+      "color": "#4a2c17"
+    },
+    "shirt": {
+      "primary": "#1d4ed8",
+      "secondary": "#1d4ed8",
+      "sleeves": "curta"
+    },
+    "legwear": "calcao",
+    "shortsColor": "#1d4ed8",
+    "socksColor": "#38bdf8",
+    "bootsColor": "#1b1b1b",
+    "gloves": false
+  },
+  "updatedAt": "2026-12-12T14:41:20.141Z"
+}

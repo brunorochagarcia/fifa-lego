@@ -1,0 +1,26 @@
+{
+  "id": "271bf0408dc449d844b8c098d88b84fc",
+  "teamId": "7772e7347980868230b88efc0eca4bc1",
+  "slot": 5,
+  "spec": {
+    "version": 1,
+    "name": "MBAPPE",
+    "number": 6,
+    "skinColor": "#d19a6a",
+    "hair": {
+      "style": "bone",
+      "color": "#4a2c17"
+    },
+    "shirt": {
+      "primary": "#d62828",
+      "secondary": "#d62828",
+      "sleeves": "curta"
+    },
+    "legwear": "calca",
+    "shortsColor": "#d62828",
+    "socksColor": "#d62828",
+    "bootsColor": "#d62828",
+    "gloves": false
+  },
+  "updatedAt": "2026-12-12T14:41:33.036Z"
+}

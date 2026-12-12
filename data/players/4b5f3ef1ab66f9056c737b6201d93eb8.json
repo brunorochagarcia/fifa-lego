@@ -1,0 +1,26 @@
+{
+  "id": "4b5f3ef1ab66f9056c737b6201d93eb8",
+  "teamId": "7772e7347980868230b88efc0eca4bc1",
+  "slot": 1,
+  "spec": {
+    "version": 1,
+    "name": "CUCURELLA",
+    "number": 5,
+    "skinColor": "#d19a6a",
+    "hair": {
+      "style": "cachos-longos",
+      "color": "#4a2c17"
+    },
+    "shirt": {
+      "primary": "#1d4ed8",
+      "secondary": "#1d4ed8",
+      "sleeves": "curta"
+    },
+    "legwear": "calcao",
+    "shortsColor": "#1d4ed8",
+    "socksColor": "#38bdf8",
+    "bootsColor": "#2a9d3f",
+    "gloves": false
+  },
+  "updatedAt": "2026-12-12T14:41:22.031Z"
+}
