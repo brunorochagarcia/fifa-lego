@@ -1,10 +1,10 @@
 import { defineConfig } from "vite";
-import { playersApi } from "./server/playersApi";
+import { dataApi } from "./server/dataApi";
 
 export default defineConfig({
   plugins: [
-    // Elenco salvo como arquivos JSON nesta pasta do projeto.
-    playersApi("data/players"),
+    // Times e jogadores salvos como arquivos JSON em data/<colecao>/.
+    dataApi("data"),
   ],
   server: {
     // Exposto na rede local para testar no iPad (http://<ip-do-notebook>:5173)

@@ -24,11 +24,13 @@ Abra `http://localhost:5173`. Para testar no iPad, na mesma rede Wi-Fi, abra `ht
 | `src/animation` | Mola amortecida (`Spring.ts`) e animações emborrachadas (`RubberAnimator.ts`) |
 | `src/scene` | Cena de vitrine: placa de blocos, luzes, sombra, câmera orbital |
 | `src/ui` | Painel de montagem em HTML |
-| `src/roster` | Elenco: lista de jogadores salvos (pasta do projeto ou navegador) |
-| `server` | API do elenco no servidor de desenvolvimento |
+| `src/roster` | Times e elenco: regras das 7 vagas (`RosterService.ts`) e armazenamento (`collections.ts`) |
+| `server` | API de dados no servidor de desenvolvimento (`/api/data/<colecao>`) |
 
-## Onde o elenco fica salvo
+## Onde times e jogadores ficam salvos
 
-Com `npm run dev` (ou `npm run preview`), cada jogador vira um arquivo `data/players/<id>.json` nesta pasta — inclusive os criados pelo iPad na rede local. Os arquivos são versionados no git: faça commit deles para guardar o elenco.
+Com `npm run dev` (ou `npm run preview`), cada time vira `data/teams/<id>.json` e cada jogador vira `data/players/<id>.json` (com o time e a vaga dele) nesta pasta — inclusive os criados pelo iPad na rede local. Os arquivos são versionados no git: faça commit deles para guardar o elenco.
+
+Cada time tem 7 vagas (a 1ª é o goleiro), e cada jogador é salvo individualmente na vaga selecionada.
 
 Sem o servidor (site estático publicado), o elenco cai para o armazenamento do navegador.

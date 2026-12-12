@@ -2,10 +2,37 @@ import "./style.css";
 import { RubberAnimator } from "./animation/RubberAnimator";
 import { BlockFigure } from "./character/BlockFigure";
 import { DEFAULT_CHARACTER, randomCharacter, type CharacterSpec } from "./character/spec";
-import { createPlayerStore, migrateLegacyCharacter } from "./roster/playerStore";
-import type { PlayerRecord } from "./roster/types";
+import { createBackend } from "./roster/collections";
+import { RosterService } from "./roster/RosterService";
+import { GOALKEEPER_SLOT, type PlayerRecord } from "./roster/types";
 import { createScene } from "./scene/createScene";
 import { BuilderPanel } from "./ui/BuilderPanel";
+
+/**
+ * Boneco sugerido para uma vaga livre: herda as cores do uniforme do time
+ * (se já houver alguém salvo) e, no gol, vem com luvas, calça e manga longa.
+ */
+function specForEmptySlot(slots: Array<PlayerRecord | null>, slot: number): CharacterSpec {
+  const spec = structuredClone(DEFAULT_CHARACTER);
+  spec.number = slot + 1;
+  const isGoalkeeper = slot === GOALKEEPER_SLOT;
+  const teammate =
+    slots.find((p, i) => p !== null && (i === GOALKEEPER_SLOT) === isGoalkeeper) ?? slots.find((p) => p !== null);
+  if (teammate) {
+    const kit = teammate.spec;
+    spec.shirt = { ...kit.shirt };
+    spec.shortsColor = kit.shortsColor;
+    spec.socksColor = kit.socksColor;
+    spec.bootsColor = kit.bootsColor;
+  }
+  if (isGoalkeeper) {
+    spec.name = "GOLEIRO";
+    spec.gloves = true;
+    spec.legwear = "calca";
+    spec.shirt.sleeves = "longa";
+  }
+  return spec;
+}
 
 async function main(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>("#render-canvas");
@@ -14,32 +41,39 @@ async function main(): Promise<void> {
 
   const { engine, scene, shadows } = createScene(canvas);
 
-  const store = await createPlayerStore();
-  await migrateLegacyCharacter(store).catch(() => undefined);
-  let players: PlayerRecord[] = await store.list().catch(() => []);
-  let currentId: string | null = players[0]?.id ?? null;
-  let spec: CharacterSpec = structuredClone(players[0]?.spec ?? DEFAULT_CHARACTER);
+  const roster = new RosterService(await createBackend());
+  const migrationNote = await roster.load();
+
+  let teamId = roster.teams[0].id;
+  let slot = 0;
+  let spec = structuredClone(DEFAULT_CHARACTER);
   /** Como o boneco estava na última vez que foi salvo ou carregado. */
-  let baseline = JSON.stringify(spec);
+  let baseline = "";
   const isDirty = (): boolean => JSON.stringify(spec) !== baseline;
 
   const figure = new BlockFigure(scene, shadows);
-  figure.applySpec(spec);
   const animator = new RubberAnimator(figure.joints);
 
-  const refreshRoster = (): void => panel.setRoster(players, currentId, isDirty());
+  const refreshLists = (): void => {
+    panel.setTeams(roster.teams, teamId);
+    panel.setRoster(roster.slotsOf(teamId), slot, isDirty());
+  };
 
-  const show = (next: CharacterSpec, id: string | null): void => {
-    spec = structuredClone(next);
+  /** Mostra o jogador da vaga (ou a sugestão para vaga livre) e zera o "não salvo". */
+  const openSlot = (nextTeamId: string, nextSlot: number): void => {
+    teamId = nextTeamId;
+    slot = nextSlot;
+    const slots = roster.slotsOf(teamId);
+    const occupant = slots[slot];
+    spec = structuredClone(occupant?.spec ?? specForEmptySlot(slots, slot));
     baseline = JSON.stringify(spec);
-    currentId = id;
     figure.applySpec(spec);
     panel.setSpec(spec);
-    refreshRoster();
+    refreshLists();
     panel.showStatus("");
   };
 
-  /** Pergunta antes de trocar de jogador quando há mudanças não salvas. */
+  /** Pergunta antes de sair da vaga quando há mudanças não salvas. */
   const canDiscard = (): boolean =>
     !isDirty() || window.confirm(`${spec.name || "Este jogador"} tem alterações não salvas. Descartar?`);
 
@@ -51,52 +85,80 @@ async function main(): Promise<void> {
     }
   };
 
-  const save = (toSave: CharacterSpec, asNew: boolean): Promise<void> =>
-    run(async () => {
-      const saved =
-        currentId && !asNew ? await store.update(currentId, toSave) : await store.create(toSave);
-      players = await store.list();
-      currentId = saved.id;
-      baseline = JSON.stringify(saved.spec);
-      spec = structuredClone(saved.spec);
-      refreshRoster();
-      return `${saved.spec.name} salvo${asNew ? " como novo" : ""} em ${store.location}.`;
-    });
-
   const panel: BuilderPanel = new BuilderPanel(panelRoot, spec, {
     onChange: (next) => {
       spec = next;
       figure.applySpec(spec);
-      refreshRoster();
+      refreshLists();
     },
     onAnimate: (animation) => {
       animator.play(animation);
       panel.setActiveAnimation(animation);
     },
     onRandom: randomCharacter,
-    onSave: (toSave) => save(toSave, false),
-    onSaveAsNew: (toSave) => save(toSave, true),
-    onSelectPlayer: (id) => {
-      const player = players.find((p) => p.id === id);
-      if (player && player.id !== currentId && canDiscard()) show(player.spec, player.id);
+
+    onSelectTeam: (id) => {
+      if (id !== teamId && canDiscard()) openSlot(id, 0);
+      else refreshLists(); // volta o seletor para o time atual
     },
-    onNewPlayer: () => {
-      if (canDiscard()) show(DEFAULT_CHARACTER, null);
-    },
-    onDeletePlayer: () =>
+    onCreateTeam: () =>
       run(async () => {
-        if (!currentId) return "Esse jogador ainda não foi salvo.";
-        if (!window.confirm(`Excluir ${spec.name || "este jogador"} do elenco?`)) return "";
-        const removedName = spec.name;
-        await store.remove(currentId);
-        players = await store.list();
-        show(players[0]?.spec ?? DEFAULT_CHARACTER, players[0]?.id ?? null);
-        return `${removedName} excluído.`;
+        if (!canDiscard()) return "";
+        const name = window.prompt("Nome do novo time:", `Time ${roster.teams.length + 1}`);
+        if (name === null) return "";
+        const team = await roster.createTeam(name);
+        openSlot(team.id, 0);
+        return `Time "${team.name}" criado.`;
+      }),
+    onRenameTeam: (name) =>
+      run(async () => {
+        const team = await roster.renameTeam(teamId, name);
+        return `Time renomeado para "${team.name}".`;
+      }).finally(refreshLists),
+    onDeleteTeam: () =>
+      run(async () => {
+        if (roster.teams.length <= 1) return "É preciso ter pelo menos um time.";
+        const team = roster.teams.find((t) => t.id === teamId);
+        const count = roster.slotsOf(teamId).filter(Boolean).length;
+        if (!window.confirm(`Excluir o time "${team?.name}" e seus ${count} jogador(es)?`)) return "";
+        await roster.deleteTeam(teamId);
+        openSlot(roster.teams[0].id, 0);
+        return `Time "${team?.name}" excluído.`;
+      }),
+
+    onSelectSlot: (next) => {
+      if (next !== slot && canDiscard()) openSlot(teamId, next);
+    },
+    onSave: (toSave) =>
+      run(async () => {
+        const saved = await roster.savePlayer(teamId, slot, toSave);
+        spec = structuredClone(saved.spec);
+        baseline = JSON.stringify(spec);
+        refreshLists();
+        return `${saved.spec.name} salvo na vaga ${slot + 1} (${roster.location}).`;
+      }),
+    onSaveToFreeSlot: (toSave) =>
+      run(async () => {
+        const free = roster.firstFreeSlot(teamId);
+        if (free === null) return "O time já tem 7 jogadores. Libere uma vaga primeiro.";
+        const saved = await roster.savePlayer(teamId, free, toSave);
+        openSlot(teamId, free);
+        return `${saved.spec.name} salvo na vaga ${free + 1}.`;
+      }),
+    onClearSlot: () =>
+      run(async () => {
+        const occupant = roster.slotsOf(teamId)[slot];
+        if (!occupant) return "Essa vaga já está livre.";
+        if (!window.confirm(`Tirar ${occupant.spec.name || "este jogador"} do time? Ele será excluído.`)) return "";
+        await roster.clearSlot(teamId, slot);
+        openSlot(teamId, slot);
+        return `Vaga ${slot + 1} liberada.`;
       }),
   });
-  refreshRoster();
+
+  openSlot(teamId, 0);
   panel.setActiveAnimation(animator.current);
-  panel.showStatus(`Elenco salvo em ${store.location}.`);
+  panel.showStatus(migrationNote ?? `Times salvos em ${roster.location}.`);
 
   // Avisa ao fechar ou recarregar a página com mudanças não salvas.
   window.addEventListener("beforeunload", (event) => {

@@ -14,19 +14,23 @@ import {
   sanitizeName,
   type CharacterSpec,
 } from "../character/spec";
-import type { PlayerRecord } from "../roster/types";
+import { GOALKEEPER_SLOT, TEAM_NAME_MAX_LENGTH, type PlayerRecord, type TeamRecord } from "../roster/types";
 
 export interface BuilderPanelEvents {
   onChange(spec: CharacterSpec): void;
   onAnimate(animation: AnimationName): void;
   onRandom(): CharacterSpec;
-  /** Salva o boneco atual no elenco (cria ou atualiza). */
+  onSelectTeam(teamId: string): void;
+  onCreateTeam(): void;
+  onRenameTeam(name: string): void;
+  onDeleteTeam(): void;
+  onSelectSlot(slot: number): void;
+  /** Salva o boneco na vaga selecionada (cria ou atualiza o jogador dela). */
   onSave(spec: CharacterSpec): void;
-  /** Sempre cria um jogador novo, mesmo com um jogador selecionado. */
-  onSaveAsNew(spec: CharacterSpec): void;
-  onSelectPlayer(id: string): void;
-  onNewPlayer(): void;
-  onDeletePlayer(): void;
+  /** Salva uma cópia do boneco na primeira vaga livre do time. */
+  onSaveToFreeSlot(spec: CharacterSpec): void;
+  /** Tira o jogador da vaga selecionada. */
+  onClearSlot(): void;
 }
 
 /**
@@ -40,6 +44,8 @@ export class BuilderPanel {
   private readonly animationButtons = new Map<AnimationName, HTMLButtonElement>();
   private readonly rosterList: HTMLElement;
   private readonly dirtyBadge: HTMLElement;
+  private readonly teamSelect: HTMLSelectElement;
+  private readonly teamName: HTMLInputElement;
 
   constructor(
     private readonly root: HTMLElement,
@@ -49,9 +55,27 @@ export class BuilderPanel {
     this.spec = structuredClone(initial);
     root.replaceChildren();
 
-    root.append(el("h1", "panel-title", "Monte seu jogador"));
+    root.append(el("h1", "panel-title", "Monte seu time"));
 
-    const roster = this.section("Elenco");
+    const team = this.section("Time");
+    this.teamSelect = document.createElement("select");
+    this.teamSelect.className = "text-input";
+    this.teamSelect.setAttribute("aria-label", "Time em edição");
+    this.teamSelect.addEventListener("change", () => this.events.onSelectTeam(this.teamSelect.value));
+    this.teamName = document.createElement("input");
+    this.teamName.type = "text";
+    this.teamName.maxLength = TEAM_NAME_MAX_LENGTH;
+    this.teamName.className = "text-input keep-case";
+    this.teamName.setAttribute("aria-label", "Nome do time");
+    this.teamName.addEventListener("change", () => this.events.onRenameTeam(this.teamName.value));
+    const teamActions = el("div", "panel-actions");
+    teamActions.append(
+      button("➕ Novo time", "action", () => this.events.onCreateTeam()),
+      button("🗑️ Excluir time", "action danger", () => this.events.onDeleteTeam()),
+    );
+    team.append(labelledField("Editando", this.teamSelect), labelledField("Nome do time", this.teamName), teamActions);
+
+    const roster = this.section("Elenco (7 vagas)");
     this.rosterList = el("div", "roster-list");
     this.dirtyBadge = el("p", "dirty-badge", "● Alterações não salvas");
     this.dirtyBadge.hidden = true;
@@ -59,9 +83,9 @@ export class BuilderPanel {
     const actions = el("div", "panel-actions");
     actions.append(
       button("💾 Salvar", "action", () => this.events.onSave(structuredClone(this.spec))),
-      button("➕ Salvar como novo", "action", () => this.events.onSaveAsNew(structuredClone(this.spec))),
+      button("➕ Salvar em vaga livre", "action", () => this.events.onSaveToFreeSlot(structuredClone(this.spec))),
       button("🎲 Aleatório", "action", () => this.replaceSpec(this.events.onRandom())),
-      button("🗑️ Excluir", "action danger", () => this.events.onDeletePlayer()),
+      button("🗑️ Liberar vaga", "action danger", () => this.events.onClearSlot()),
     );
     roster.append(actions);
     this.status = el("p", "panel-status", "");
@@ -100,25 +124,40 @@ export class BuilderPanel {
     this.refreshAll();
   }
 
+  setTeams(teams: TeamRecord[], selectedId: string): void {
+    this.teamSelect.replaceChildren(
+      ...teams.map((team) => {
+        const option = document.createElement("option");
+        option.value = team.id;
+        option.textContent = team.name;
+        return option;
+      }),
+    );
+    this.teamSelect.value = selectedId;
+    if (document.activeElement !== this.teamName) {
+      this.teamName.value = teams.find((t) => t.id === selectedId)?.name ?? "";
+    }
+  }
+
   /**
-   * Desenha a lista do elenco; `selectedId` null = jogador novo, ainda não salvo.
-   * `dirty` marca o selecionado com "•" e mostra o aviso de alterações não salvas.
+   * Desenha as vagas do time (null = vaga livre). `dirty` marca a vaga
+   * selecionada com "•" e mostra o aviso de alterações não salvas.
    */
-  setRoster(players: PlayerRecord[], selectedId: string | null, dirty: boolean): void {
+  setRoster(slots: Array<PlayerRecord | null>, selectedSlot: number, dirty: boolean): void {
     this.dirtyBadge.hidden = !dirty;
-    const items = players.map((player) => {
-      const mark = dirty && player.id === selectedId ? "• " : "";
-      const label = `${mark}${player.spec.number} · ${player.spec.name || "SEM NOME"}`;
-      const item = button(label, "chip roster-item", () => this.events.onSelectPlayer(player.id));
-      item.style.setProperty("--kit", player.spec.shirt.primary);
-      item.classList.toggle("is-selected", player.id === selectedId);
+    const items = slots.map((player, slot) => {
+      const mark = dirty && slot === selectedSlot ? "• " : "";
+      const role = slot === GOALKEEPER_SLOT ? "🧤 " : "";
+      const label = player
+        ? `${mark}${role}${player.spec.number} · ${player.spec.name || "SEM NOME"}`
+        : `${mark}${role}Vaga ${slot + 1} · livre`;
+      const item = button(label, "chip roster-item", () => this.events.onSelectSlot(slot));
+      item.classList.toggle("is-empty", player === null);
+      if (player) item.style.setProperty("--kit", player.spec.shirt.primary);
+      item.classList.toggle("is-selected", slot === selectedSlot);
       return item;
     });
-    const fresh = button(dirty && selectedId === null ? "• ➕ Novo" : "➕ Novo", "chip roster-item", () =>
-      this.events.onNewPlayer(),
-    );
-    fresh.classList.toggle("is-selected", selectedId === null);
-    this.rosterList.replaceChildren(...items, fresh);
+    this.rosterList.replaceChildren(...items);
   }
 
   showStatus(message: string): void {
@@ -275,7 +314,13 @@ function button(text: string, className: string, onClick: () => void): HTMLButto
   return btn;
 }
 
-function labelled(text: string, input: HTMLInputElement): HTMLLabelElement {
+function labelledField(text: string, input: HTMLInputElement | HTMLSelectElement): HTMLLabelElement {
+  const label = labelled(text, input);
+  label.classList.add("stacked");
+  return label;
+}
+
+function labelled(text: string, input: HTMLInputElement | HTMLSelectElement): HTMLLabelElement {
   const label = el("label", "field");
   label.append(el("span", "option-label", text), input);
   return label;

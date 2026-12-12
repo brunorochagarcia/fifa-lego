@@ -203,6 +203,21 @@ button {
   border-left: 10px solid var(--kit, var(--line));
 }
 
+.roster-item.is-empty {
+  border-style: dashed;
+  color: #8b8470;
+}
+
+.field.stacked {
+  margin-bottom: 10px;
+}
+
+select.text-input,
+.text-input.keep-case {
+  text-transform: none;
+  background: #fff;
+}
+
 .dirty-badge {
   margin: 0 0 10px;
   padding: 6px 10px;
