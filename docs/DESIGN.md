@@ -1,6 +1,6 @@
 # Documento de Design — Jogo de futebol com bonecos de blocos
 
-> Status: **M0 quase concluído** (montagem de bonecos e times). Este documento registra as decisões tomadas, o roteiro e o que está em aberto. Última revisão: 12/12/2026.
+> Status: **M0 concluído** (montagem de bonecos e times, laboratório da bola); próximo: **M1**. Este documento registra as decisões tomadas, o roteiro e o que está em aberto. Última revisão: 12/12/2026.
 
 ## 1. Visão
 
@@ -119,21 +119,23 @@ Carregamento → Menu → Escolha/personalização de times → Partida → Inte
 
 | Marco | Entrega | Situação |
 |---|---|---|
-| **M0 Char Build** | Visualizador 3D do boneco de blocos: montagem por encaixes, peças e cores, uniforme com nome/número, câmera orbital, prévia das animações "emborrachadas". **Times com 7 vagas**, jogadores salvos um a um em `data/`, aviso de alterações não salvas. | Quase pronto (ver §5.1) |
-| **M1 Sandbox** | Cena 3D com campo, bola com altura e sombra, câmera lateral de transmissão. **Um jogador do time salvo** correndo "emborrachado" no joystick e no teclado. Início da camada de **intenções** (input → "mover", "chutar"). Testado no iPad. | Próximo |
+| **M0 Char Build** | Visualizador 3D do boneco de blocos: montagem por encaixes, peças e cores, uniforme com nome/número, câmera orbital, prévia das animações "emborrachadas". **Times com 7 vagas**, jogadores salvos um a um em `data/`, aviso de alterações não salvas. Laboratório da bola. | Concluído (ver §5.1) |
+| **M1 Sandbox** | Cena 3D com campo, bola com altura e sombra, câmera lateral de transmissão. **Um jogador do time salvo** correndo "emborrachado" no joystick e no teclado. Início da camada de **intenções** (input → "mover", "chutar"). **Primeiro teste no iPad real**, incluindo as telas do M0. | Próximo |
 | **M2 Futebol mínimo** | 2v2 com jogadores de **dois times salvos**: passe, chute com força, gol, placar. | — |
 | **M3 Regras** | Linhas, lateral, escanteio, tiro de meta, saída, relógio. | — |
 | **M4 7v7 + IA** | As **vagas viram posições** da formação do time; comportamentos, goleiro, troca de jogador. | — |
 | **M5 Controles completos** | Botões contextuais, gamepad, teclado, assistências, minimapa. | — |
-| **M6 Jogo** | Menus, escolha dos dois times da partida, torneio, áudio. (Personalização e salvamento já entregues no M0.) | — |
+| **M6 Jogo** | Menus, escolha dos dois times da partida, **uniforme do time** (linha e goleiro), torneio, áudio. (Personalização e salvamento já entregues no M0.) | — |
 
-### 5.1 Para fechar o M0
+### 5.1 Fechamento do M0
 
 - [x] **Mola amortecida** (`src/animation/Spring.ts`): o efeito de borracha que o M1 reutiliza na corrida.
-- [ ] **Teste no iPad real:** girar/zoom por toque, painel em retrato, salvar pela rede local, desempenho.
-- [ ] **Uniforme do time** (opcional): cores de linha e de goleiro definidas no time e aplicadas aos 7 jogadores.
 - [x] **Integrar na `main` e enviar ao GitHub** a branch `feat/m0-char-build`.
 - [x] **Laboratório da bola** (`lab.html`): boneco sozinho para testar como a bola quica, bate nas partes do corpo e é chutada. Base para a física da bola do M1.
+
+Adiados (decisão de 12/12/2026):
+- **Teste no iPad real** → M1 (iPad indisponível agora): girar/zoom por toque, painel em retrato, salvar pela rede local, desempenho.
+- **Uniforme do time** → M6: cores de linha e de goleiro definidas no time e aplicadas aos 7 jogadores.
 
 ## 6. Em aberto
 
