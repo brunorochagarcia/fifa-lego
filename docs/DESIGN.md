@@ -121,7 +121,7 @@ Carregamento → Menu → Escolha/personalização de times → Partida → Inte
 | Marco | Entrega | Situação |
 |---|---|---|
 | **M0 Char Build** | Visualizador 3D do boneco de blocos: montagem por encaixes, peças e cores, uniforme com nome/número, câmera orbital, prévia das animações "emborrachadas". **Times com 7 vagas**, jogadores salvos um a um em `data/`, aviso de alterações não salvas. Laboratório da bola. | Concluído (ver §5.1) |
-| **M1 Sandbox** | Cena 3D com campo, bola com altura e sombra, câmera lateral de transmissão. **Um jogador do time salvo** correndo "emborrachado" no joystick e no teclado, **conduzindo e chutando a bola** (sem placar nem regras; o gol com placar fica no M2). Início da camada de **intenções** (input → "mover", "chutar"). **Primeiro teste no iPad real**, incluindo as telas do M0. | Em andamento: campo jogável (`campo.html`); falta o iPad |
+| **M1 Sandbox** | Cena 3D com campo, bola com altura e sombra, câmera lateral de transmissão. **Um jogador do time salvo** correndo "emborrachado" no joystick e no teclado, **conduzindo e chutando a bola** (sem placar nem regras; o gol com placar fica no M2). **Goleiro simples controlado pela IA** num dos gols (posiciona, agarra, espalma, faz ponte e repõe), antecipado do M4. Início da camada de **intenções** (input → "mover", "chutar"). **Primeiro teste no iPad real**, incluindo as telas do M0. | Em andamento: campo jogável (`campo.html`); falta o iPad |
 | **M2 Futebol mínimo** | 2v2 com jogadores de **dois times salvos**: passe, chute com força, gol, placar. | — |
 | **M3 Regras** | Linhas, lateral, escanteio, tiro de meta, saída, relógio. | — |
 | **M4 7v7 + IA** | As **vagas viram posições** da formação do time; comportamentos, goleiro, troca de jogador. | — |

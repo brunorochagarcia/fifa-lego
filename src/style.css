@@ -439,3 +439,9 @@ select.text-input,
   opacity: 1;
   transform: translate(-50%, -50%) scale(1);
 }
+
+.goal-banner.is-small {
+  font-size: clamp(1.8rem, 6vw, 3.2rem);
+  padding: 8px 26px;
+  background: #fff;
+}

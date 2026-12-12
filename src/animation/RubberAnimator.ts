@@ -1,7 +1,16 @@
 import type { FigureJoints } from "../character/BlockFigure";
 import { Spring, type SpringConfig } from "./Spring";
 
-export const ANIMATIONS = ["idle", "run", "kick", "celebrate"] as const;
+export const ANIMATIONS = [
+  "idle",
+  "run",
+  "kick",
+  "celebrate",
+  "keeperReady",
+  "diveLeft",
+  "diveRight",
+  "holdBall",
+] as const;
 export type AnimationName = (typeof ANIMATIONS)[number];
 
 export const ANIMATION_LABELS: Record<AnimationName, string> = {
@@ -9,6 +18,17 @@ export const ANIMATION_LABELS: Record<AnimationName, string> = {
   run: "Correndo",
   kick: "Chute",
   celebrate: "Comemorar",
+  keeperReady: "Goleiro pronto",
+  diveLeft: "Ponte (esquerda)",
+  diveRight: "Ponte (direita)",
+  holdBall: "Segurar a bola",
+};
+
+/** Animações que tocam uma vez e voltam sozinhas para "parado" (duração em segundos). */
+const ONE_SHOT: Partial<Record<AnimationName, number>> = {
+  kick: 1.0,
+  diveLeft: 1.6,
+  diveRight: 1.6,
 };
 
 /** Pose-alvo em ângulos "humanos" (positivo = para frente / para cima). */
@@ -24,6 +44,8 @@ interface Pose {
   bodyY: number;
   /** 1 = normal, <1 achatado, >1 esticado (volume preservado). */
   squash: number;
+  /** Corpo inteiro tomba de lado, girando nos pés (positivo = para a esquerda dele). */
+  bodyRoll: number;
 }
 
 export type AnimationChannel = keyof Pose;
@@ -43,6 +65,7 @@ const SPRINGS: Record<Channel, SpringConfig> = {
   headPitch: { stiffness: 90, damping: 6 },
   bodyY: { stiffness: 500, damping: 30 },
   squash: { stiffness: 260, damping: 7 },
+  bodyRoll: { stiffness: 180, damping: 16 },
 };
 
 const KICK_DURATION = 1.0;
@@ -99,7 +122,8 @@ export class RubberAnimator {
       remaining -= h;
       this.time += h * this.rate;
 
-      if (this.action === "kick" && this.time >= KICK_DURATION) this.play("idle");
+      const oneShot = ONE_SHOT[this.action];
+      if (oneShot !== undefined && this.time >= oneShot) this.play("idle");
 
       const target = this.pose(this.action, this.time);
       for (const ch of Object.keys(this.springs) as Channel[]) {
@@ -122,6 +146,7 @@ export class RubberAnimator {
     j.torso.rotation.x = s("torsoLean");
     j.head.rotation.x = s("headPitch");
 
+    j.body.rotation.z = s("bodyRoll");
     j.body.position.y = Math.max(0, s("bodyY"));
     const squash = Math.max(0.5, s("squash"));
     const side = 1 / Math.sqrt(squash);
@@ -138,6 +163,14 @@ export class RubberAnimator {
         return kickPose(t);
       case "celebrate":
         return celebratePose(t);
+      case "keeperReady":
+        return keeperReadyPose(t);
+      case "diveLeft":
+        return divePose(t, 1);
+      case "diveRight":
+        return divePose(t, -1);
+      case "holdBall":
+        return holdBallPose(t);
     }
   }
 }
@@ -156,6 +189,7 @@ function idlePose(t: number): Pose {
     headPitch: 0.04 * Math.sin(t * 0.7),
     bodyY: 0,
     squash: 1 + 0.015 * breath,
+    bodyRoll: 0,
   };
 }
 
@@ -172,6 +206,7 @@ function runPose(t: number): Pose {
     headPitch: -0.12,
     bodyY: 0.1 * lift,
     squash: 1 - 0.08 * (1 - lift),
+    bodyRoll: 0,
   };
 }
 
@@ -229,6 +264,63 @@ function celebratePose(t: number): Pose {
     headPitch: -0.3,
     bodyY: height,
     squash,
+    bodyRoll: 0,
+  };
+}
+
+// ------------------------------------------------------------------ goleiro
+
+/** Goleiro esperando: agachadinho, braços abertos e à frente, quicando de leve. */
+function keeperReadyPose(t: number): Pose {
+  const bounce = Math.sin(t * 6);
+  return {
+    legA: 0.1,
+    legB: 0.1,
+    armA: 0.45,
+    armB: 0.45,
+    armSpread: 0.6,
+    torsoLean: 0.2,
+    headPitch: -0.15,
+    bodyY: 0,
+    squash: 0.93 + 0.02 * bounce,
+    bodyRoll: 0,
+  };
+}
+
+/**
+ * Ponte: agacha, se joga de lado com os braços esticados acima da cabeça,
+ * fica deitado um instante e levanta. `side` 1 = para a esquerda dele.
+ */
+function divePose(t: number, side: 1 | -1): Pose {
+  const pose = keeperReadyPose(t);
+  if (t < 0.12) {
+    pose.squash = 0.82; // impulso
+    return pose;
+  }
+  const flight = Math.min(1, (t - 0.12) / 0.38);
+  const getUp = t < 1.1 ? 0 : Math.min(1, (t - 1.1) / 0.45);
+  const lying = 1 - getUp;
+  pose.bodyRoll = side * 1.45 * Math.min(1, flight * 1.3) * lying;
+  pose.bodyY = t < 0.5 ? 0.35 * Math.sin(Math.PI * flight) : 0;
+  pose.armA = lerp(0.45, 2.9, Math.min(1, flight * 2) * lying);
+  pose.armB = pose.armA;
+  pose.armSpread = lerp(0.6, 0.15, lying);
+  pose.legA = 0.35 * side * lying;
+  pose.legB = -0.35 * side * lying;
+  pose.torsoLean = 0.05;
+  pose.squash = t < 0.5 ? 1.08 : 1;
+  return pose;
+}
+
+/** Bola agarrada junto ao peito. */
+function holdBallPose(t: number): Pose {
+  return {
+    ...idlePose(t),
+    armA: 1.25,
+    armB: 1.25,
+    armSpread: 0.28,
+    torsoLean: 0.12,
+    headPitch: 0.15,
   };
 }
 

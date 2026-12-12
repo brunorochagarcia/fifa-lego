@@ -62,7 +62,7 @@ export function stepPlayer(
   if (player.kickTime !== null) updateKick(player, intent, ball, h, events);
   player.controlCooldown = Math.max(0, player.controlCooldown - h);
   dribble(player, ball, h);
-  if (!player.hasBall) bumpBall(player, ball);
+  if (!player.hasBall && !ball.held) bumpBall(player, ball);
 }
 
 /** Segurar enche a barra; soltar começa o chute com a força acumulada. */
@@ -120,7 +120,7 @@ function updateKick(player: PlayerState, intent: PlayerIntent, ball: BallState, 
   const aim = Math.hypot(intent.move.x, intent.move.z) > 0.2 ? Math.atan2(intent.move.x, intent.move.z) : player.facing;
   player.facing = aim;
   const foot = footPoint(player);
-  if (groundDistance(foot, ball.position) > KICK.reach || ball.position.y > 0.9) return;
+  if (ball.held || groundDistance(foot, ball.position) > KICK.reach || ball.position.y > 0.9) return;
 
   const power = player.kickPower;
   const speed = KICK.minSpeed + (KICK.maxSpeed - KICK.minSpeed) * power;
@@ -142,6 +142,7 @@ function dribble(player: PlayerState, ball: BallState, h: number): void {
   const relativeSpeed = Math.hypot(ball.velocity.x - player.velocity.x, ball.velocity.z - player.velocity.z);
   const canControl =
     player.controlCooldown === 0 &&
+    !ball.held &&
     player.kickTime === null &&
     ball.inGoal === 0 &&
     ball.position.y < DRIBBLE.maxHeight &&

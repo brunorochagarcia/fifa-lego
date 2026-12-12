@@ -13,16 +13,19 @@ export interface BallState {
   velocity: Vec3;
   /** Em qual gol a bola entrou (0 = em nenhum). */
   inGoal: 0 | Side;
+  /** Nas mãos do goleiro: a física da bola para e ninguém mais toca nela. */
+  held: boolean;
 }
 
 export function createBall(): BallState {
-  return { position: vec3(0, BALL.radius, 0), velocity: vec3(), inGoal: 0 };
+  return { position: vec3(0, BALL.radius, 0), velocity: vec3(), inGoal: 0, held: false };
 }
 
 export function resetBall(ball: BallState, x = 0, z = 0): void {
   ball.position = vec3(x, BALL.radius, z);
   ball.velocity = vec3();
   ball.inGoal = 0;
+  ball.held = false;
 }
 
 export function isRolling(ball: BallState): boolean {
@@ -31,6 +34,7 @@ export function isRolling(ball: BallState): boolean {
 
 /** Avança a bola um passo: gravidade, ar, grama, traves, rede e mureta. */
 export function stepBall(ball: BallState, h: number, events: BallEvent[]): void {
+  if (ball.held) return;
   const { position: p, velocity: v } = ball;
   const previousX = p.x;
 

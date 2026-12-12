@@ -88,3 +88,33 @@ export const DRIBBLE = {
 
 /** Passo fixo da simulação: 60 vezes por segundo, igual em qualquer aparelho. */
 export const SIM_STEP = 1 / 60;
+
+export const KEEPER = {
+  /** Quanto o goleiro fica à frente da linha do gol. */
+  lineOffset: 0.7,
+  /** Até onde ele sai do gol (pequena área) e anda para os lados. */
+  maxDepth: 3,
+  maxLateral: 3.5,
+  speed: 4,
+  acceleration: 25,
+  /** Tempo até perceber o chute (um goleiro perfeito defenderia tudo). */
+  reactionTime: 0.28,
+  /** Erro de leitura, em metros, num chute na força máxima. */
+  readError: 0.9,
+  /** Alcance dos braços em volta do corpo e altura máxima das mãos. */
+  reach: 0.45,
+  handHeight: 2.25,
+  /** Ponte: tempo no ar, velocidade lateral e quanto fica deitado depois. */
+  diveFlight: 0.45,
+  diveSpeed: 3.8,
+  diveDown: 0.7,
+  diveRecover: 0.45,
+  /** Comprimento do corpo deitado (dos pés até as mãos). */
+  diveLength: 1.9,
+  /** Bola mais rápida que isso não dá para segurar: é espalmada. */
+  catchSpeed: 15,
+  holdTime: 1.4,
+  throwSpeed: 11,
+  /** Depois de repor, ignora a bola por um tempo (para ela sair das mãos). */
+  releaseCooldown: 0.8,
+} as const;
