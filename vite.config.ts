@@ -9,6 +9,8 @@ export default defineConfig({
   // Caminhos relativos: o site funciona em qualquer endereço (ex.: GitHub Pages em /fifa-lego/).
   base: "./",
   build: {
+    // Navegadores um pouco mais antigos também (ex.: Safari 14/15 em Macs e iPads antigos).
+    target: ["es2020", "chrome87", "edge88", "firefox78", "safari14"],
     // Três páginas: o montador (index), o laboratório da bola e o campo.
     rolldownOptions: {
       input: { main: "index.html", lab: "lab.html", campo: "campo.html" },

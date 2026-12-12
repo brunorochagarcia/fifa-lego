@@ -1,4 +1,5 @@
 import "./style.css";
+import { markReady, start } from "./boot";
 import { RubberAnimator } from "./animation/RubberAnimator";
 import { BlockFigure } from "./character/BlockFigure";
 import { DEFAULT_CHARACTER, randomCharacter, type CharacterSpec } from "./character/spec";
@@ -166,6 +167,7 @@ async function main(): Promise<void> {
   });
 
   let lastAnimation = animator.current;
+  scene.executeWhenReady(markReady);
   engine.runRenderLoop(() => {
     animator.update(engine.getDeltaTime() / 1000);
     if (animator.current !== lastAnimation) {
@@ -179,4 +181,4 @@ async function main(): Promise<void> {
   window.addEventListener("resize", () => engine.resize());
 }
 
-void main();
+start(main);

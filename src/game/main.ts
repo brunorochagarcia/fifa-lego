@@ -1,10 +1,12 @@
 import "../style.css";
+import { markReady, start } from "../boot";
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DEFAULT_CHARACTER, type CharacterSpec } from "../character/spec";
 import { createBackend } from "../roster/collections";
 import { RosterService } from "../roster/RosterService";
 import { GOALKEEPER_SLOT, type PlayerRecord } from "../roster/types";
 import { createStage } from "../scene/createScene";
+import { storage } from "../storage";
 import { InputController } from "./input/InputController";
 import { Sandbox } from "./sim/Sandbox";
 import { BallView } from "./view/BallView";
@@ -43,7 +45,7 @@ async function main(): Promise<void> {
   const players = roster.teams.flatMap((team) =>
     roster.slotsOf(team.id).flatMap((p) => (p ? [{ team: team.name, player: p }] : [])),
   );
-  const savedId = localStorage.getItem(CHOSEN_PLAYER_KEY);
+  const savedId = storage.getItem(CHOSEN_PLAYER_KEY);
   const firstOutfield = players.find(({ player }) => player.slot !== 0) ?? players[0];
   const chosen = players.find(({ player }) => player.id === savedId) ?? firstOutfield;
   playerView.setSpec(chosen?.player.spec ?? DEFAULT_CHARACTER);
@@ -51,9 +53,14 @@ async function main(): Promise<void> {
 
   const { banner, powerBar, powerFill } = createHud(hud, players, chosen?.player ?? null, (player) => {
     playerView.setSpec(player.spec);
-    localStorage.setItem(CHOSEN_PLAYER_KEY, player.id);
+    try {
+      storage.setItem(CHOSEN_PLAYER_KEY, player.id);
+    } catch {
+      // lembrar a escolha é só conveniência
+    }
   });
 
+  scene.executeWhenReady(markReady);
   engine.runRenderLoop(() => {
     const dt = engine.getDeltaTime() / 1000;
     const events = sandbox.update(dt, input.read(broadcast.groundForward));
@@ -183,4 +190,4 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
   return node;
 }
 
-void main();
+start(main);

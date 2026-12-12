@@ -4,6 +4,7 @@ import {
   type PlayerRecord,
   type TeamRecord,
 } from "./types";
+import { storage } from "../storage";
 
 /** Armazenamento "burro" de registros com id: as regras ficam no RosterService. */
 export interface Collection<T extends { id: string }> {
@@ -102,8 +103,12 @@ class BrowserCollection<T extends { id: string }> implements Collection<T> {
     this.key = `fifa-lego.${name}.v1`;
     this.parse = COLLECTION_PARSERS[name] as (value: unknown) => T | null;
     // Primeira visita neste navegador: começa com os times que vieram no jogo.
-    if (localStorage.getItem(this.key) === null) {
-      this.write(SEEDS[name].map(this.parse).filter((r): r is T => r !== null));
+    if (storage.getItem(this.key) === null) {
+      try {
+        this.write(SEEDS[name].map(this.parse).filter((r): r is T => r !== null));
+      } catch {
+        // sem espaço para salvar: segue sem os times de exemplo
+      }
     }
   }
 
@@ -124,7 +129,7 @@ class BrowserCollection<T extends { id: string }> implements Collection<T> {
 
   private read(): T[] {
     try {
-      const raw: unknown = JSON.parse(localStorage.getItem(this.key) ?? "[]");
+      const raw: unknown = JSON.parse(storage.getItem(this.key) ?? "[]");
       return Array.isArray(raw) ? raw.map(this.parse).filter((r): r is T => r !== null) : [];
     } catch {
       return [];
@@ -133,7 +138,7 @@ class BrowserCollection<T extends { id: string }> implements Collection<T> {
 
   private write(records: T[]): void {
     try {
-      localStorage.setItem(this.key, JSON.stringify(records));
+      storage.setItem(this.key, JSON.stringify(records));
     } catch {
       throw new Error("Não foi possível salvar neste navegador.");
     }

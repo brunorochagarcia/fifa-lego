@@ -1,4 +1,5 @@
 import "../style.css";
+import { markReady, start } from "../boot";
 import "@babylonjs/core/Culling/ray";
 import { PointerEventTypes } from "@babylonjs/core/Events/pointerEvents";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -149,6 +150,7 @@ async function main(): Promise<void> {
   );
 
   // ------------------------------------------------------------ laço principal
+  scene.executeWhenReady(markReady);
   engine.runRenderLoop(() => {
     const dt = (engine.getDeltaTime() / 1000) * (settings.slowMotion ? 0.25 : 1);
     animator.update(dt);
@@ -250,4 +252,4 @@ function link(text: string, href: string): HTMLAnchorElement {
   return anchor;
 }
 
-void main();
+start(main);
