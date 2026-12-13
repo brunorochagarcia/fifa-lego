@@ -8,7 +8,7 @@ export interface PlayerChoice {
 export type ModeId = "treino" | "penaltis" | "disputa";
 
 const MODES: Array<{ id: ModeId; label: string; href: string }> = [
-  { id: "treino", label: "⚽ Treino livre", href: "./campo.html" },
+  { id: "treino", label: "⚽ Gols × Defesas", href: "./campo.html" },
   { id: "penaltis", label: "🥅 Pênaltis (5 cobranças)", href: "./campo.html?modo=penaltis" },
   { id: "disputa", label: "🏆 Disputa de pênaltis", href: "./campo.html?modo=disputa" },
 ];

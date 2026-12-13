@@ -25,8 +25,12 @@ export const BOARDS = {
 } as const;
 
 export const GOAL = {
-  halfWidth: 2.5,
-  height: 2,
+  /**
+   * 6 × 2,4 m: maior que o de society (5 × 2 m) porque o goleiro de 1,70 m
+   * parecia "tapar" o gol; fica na proporção do gol oficial (7,32 × 2,44 m).
+   */
+  halfWidth: 3,
+  height: 2.4,
   depth: 1.5,
   /** Raio das traves e do travessão. */
   postRadius: 0.06,

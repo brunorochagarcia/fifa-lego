@@ -104,17 +104,17 @@ class Scoreboard {
   update(kicks: readonly PenaltyKick[]): void {
     for (const { turn, marks } of this.rows) {
       const mine = kicks.filter((k) => k.turn === turn);
-      marks.replaceChildren();
-      for (let i = 0; i < Math.max(SHOTS_PER_SIDE, mine.length); i++) {
+      // As bolinhas são criadas uma vez só; depois só muda a cor de cada uma.
+      // Na morte súbita, ganha bolinha nova; recomeçando, as extras saem.
+      const wanted = Math.max(SHOTS_PER_SIDE, mine.length);
+      while (marks.children.length < wanted) marks.append(el("span", "shootout-mark"));
+      while (marks.children.length > wanted) marks.lastElementChild?.remove();
+      Array.from(marks.children).forEach((mark, i) => {
         const kick = mine[i];
-        const mark = el("span", "shootout-mark");
-        if (kick) {
-          const goal = kick.result === "goal";
-          mark.classList.add(goal ? "is-goal" : "is-miss");
-          mark.textContent = goal ? "⚽" : "✕";
-        }
-        marks.append(mark);
-      }
+        const goal = kick?.result === "goal";
+        mark.className = `shootout-mark${kick ? (goal ? " is-goal" : " is-miss") : ""}`;
+        mark.textContent = kick ? (goal ? "⚽" : "✕") : "";
+      });
     }
   }
 }

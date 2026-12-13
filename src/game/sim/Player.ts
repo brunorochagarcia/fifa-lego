@@ -1,5 +1,5 @@
 import { isRolling, type BallState } from "./Ball";
-import { BALL, BOARDS, DRIBBLE, KICK, PLAYER } from "./constants";
+import { BALL, BOARDS, DRIBBLE, GOAL, KICK, PITCH, PLAYER } from "./constants";
 import type { PlayerIntent } from "./intent";
 import { angleDelta, clamp, groundDistance, vec3, type Vec3 } from "./vec";
 
@@ -101,6 +101,7 @@ function move(player: PlayerState, intent: PlayerIntent, h: number): void {
   const p = player.position;
   p.x = clamp(p.x + player.velocity.x * h, -BOARDS.x + PLAYER.radius, BOARDS.x - PLAYER.radius);
   p.z = clamp(p.z + player.velocity.z * h, -BOARDS.z + PLAYER.radius, BOARDS.z - PLAYER.radius);
+  keepOutOfGoals(p);
 
   if (amount > 0.1) {
     const target = Math.atan2(intent.move.x, intent.move.z);
@@ -108,6 +109,27 @@ function move(player: PlayerState, intent: PlayerIntent, h: number): void {
     const maxTurn = (player.hasBall ? PLAYER.dribbleTurnRate : PLAYER.turnRate) * h;
     player.facing += clamp(turn, -maxTurn, maxTurn);
   }
+}
+
+/**
+ * O jogador não entra no gol (nem pela boca, nem atravessando a rede): o
+ * gol é uma caixa sólida para ele, e quem chega nela é empurrado para fora
+ * pelo lado mais perto. Gol só de chute, ou com a bola rolando para dentro.
+ */
+function keepOutOfGoals(p: Vec3): void {
+  const r = PLAYER.radius;
+  const depth = Math.abs(p.x);
+  const front = PITCH.halfLength - r;
+  const back = PITCH.halfLength + GOAL.depth + r;
+  const side = GOAL.halfWidth + r;
+  if (depth <= front || depth >= back || Math.abs(p.z) >= side) return;
+  const toFront = depth - front;
+  const toBack = back - depth;
+  const toSide = side - Math.abs(p.z);
+  const shortest = Math.min(toFront, toBack, toSide);
+  if (shortest === toFront) p.x = Math.sign(p.x) * front;
+  else if (shortest === toBack) p.x = Math.sign(p.x) * back;
+  else p.z = Math.sign(p.z || 1) * side;
 }
 
 function updateKick(player: PlayerState, intent: PlayerIntent, ball: BallState, h: number, events: PlayerEvent[]): void {

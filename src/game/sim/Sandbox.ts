@@ -10,6 +10,8 @@ export type SandboxEvent = GameEvent;
 
 const CELEBRATION_TIME = 3;
 const KICKOFF_PLAYER_X = -2.5;
+/** Acima disso (m/s), bola pega pelo goleiro conta como defesa. */
+const SAVE_SPEED = 7;
 
 /**
  * O mundo do M1: um jogador, um goleiro (IA, no gol da direita), uma bola
@@ -27,6 +29,8 @@ export class Sandbox implements World {
   alpha = 0;
   /** Gol que acabou de sair e o tempo restante da comemoração. */
   goal: { side: Side; timeLeft: number } | null = null;
+  /** Placar do desafio contra o goleiro: gols nele × defesas dele. */
+  readonly stats = { goals: 0, saves: 0 };
 
   private accumulator = 0;
 
@@ -52,7 +56,17 @@ export class Sandbox implements World {
     const ballEvents: BallEvent[] = [];
     stepBall(this.ball, SIM_STEP, ballEvents);
     const keeperEvents: KeeperEvent[] = [];
-    stepKeeper(this.keeper, this.ball, SIM_STEP, this.random, keeperEvents);
+    if (this.goal) {
+      // Bola morta depois do gol: o goleiro não "defende" a bola que volta da rede.
+      this.keeper.cooldown = Math.max(this.keeper.cooldown, SIM_STEP * 2);
+      stepKeeper(this.keeper, this.ball, SIM_STEP, this.random, keeperEvents, { move: { x: 0, z: 0 }, dive: 0 });
+    } else {
+      stepKeeper(this.keeper, this.ball, SIM_STEP, this.random, keeperEvents);
+    }
+    for (const event of keeperEvents) {
+      // Só conta defesa de chute (bola rápida), não pegar uma bola rolando.
+      if ((event.type === "keeperCatch" || event.type === "keeperParry") && event.speed > SAVE_SPEED) this.stats.saves++;
+    }
     this.separatePlayers();
     events.push(...playerEvents, ...keeperEvents);
 
@@ -60,6 +74,7 @@ export class Sandbox implements World {
       if (event.type !== "goal") events.push(event);
       else if (!this.goal) {
         this.goal = { side: event.side, timeLeft: CELEBRATION_TIME };
+        if (event.side === this.keeper.side) this.stats.goals++;
         events.push(event);
       }
     }

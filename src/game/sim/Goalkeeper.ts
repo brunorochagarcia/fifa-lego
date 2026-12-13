@@ -139,8 +139,9 @@ function position(keeper: KeeperState, ball: BallState): KeeperIntent {
   const inMyArea =
     side * b.x > PITCH.halfLength - KEEPER.maxDepth - 1 && Math.abs(b.z) < KEEPER.maxLateral + 1 && b.y < 0.6;
 
+  // Bola solta ou conduzida (até a velocidade de quem corre com ela): ele sai para pegar.
   const target =
-    inMyArea && ballSpeed < 5 && keeper.cooldown === 0
+    inMyArea && ballSpeed < SHOT_SPEED + 0.5 && keeper.cooldown === 0
       ? { x: b.x, z: b.z }
       : { x: homeX(side), z: clamp(b.z * 0.3, -2, 2) };
   const dx = target.x - k.x;

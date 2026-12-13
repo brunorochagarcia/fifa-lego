@@ -320,8 +320,8 @@ export class PenaltyShootout implements World {
     const side = this.random() < 0.5 ? -1 : 1;
     const middle = this.random() < 0.2;
     return {
-      z: middle ? (this.random() - 0.5) * 0.8 : side * (1.1 + this.random() * 1.1),
-      y: 0.3 + this.random() * 1.3,
+      z: middle ? (this.random() - 0.5) * 0.8 : side * GOAL.halfWidth * (0.4 + this.random() * 0.45),
+      y: 0.3 + this.random() * GOAL.height * 0.6,
       power: 0.3 + this.random() * 0.45,
     };
   }

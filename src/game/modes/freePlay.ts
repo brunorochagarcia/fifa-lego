@@ -1,3 +1,4 @@
+import { el } from "../hud";
 import { Sandbox } from "../sim/Sandbox";
 import { BroadcastCamera } from "../view/BroadcastCamera";
 import type { GameMode, ModeContext } from "./mode";
@@ -10,6 +11,8 @@ export function createFreePlay({ scene, hud, playerView, keeperView, lineup }: M
   keeperView.setSpec(lineup.rival.keeper);
   broadcast.snapTo(sandbox.ball.position.x);
   hud.setHelp("Setas ou WASD: correr · Espaço: segure e solte para chutar");
+  const score = createScore(hud.top);
+  let shown = "";
   // Só no modo de desenvolvimento: deixa o console mexer na simulação (testar lances).
   if (import.meta.env.DEV) Object.assign(window, { fifaSandbox: sandbox });
 
@@ -32,6 +35,25 @@ export function createFreePlay({ scene, hud, playerView, keeperView, lineup }: M
         }
       }
       broadcast.update(dt, sandbox.ball.position, sandbox.ball.velocity, sandbox.player.position);
+      const { goals, saves } = sandbox.stats;
+      const text = `${goals}-${saves}`;
+      if (text !== shown) {
+        shown = text;
+        score.goals.textContent = String(goals);
+        score.saves.textContent = String(saves);
+      }
     },
   };
+}
+
+/** Placar do treino: ⚽ Gols × Defesas 🧤 (você contra o goleiro). */
+function createScore(top: HTMLElement): { goals: HTMLElement; saves: HTMLElement } {
+  const board = el("div", "shootout-board match-score");
+  const goals = el("strong", "match-number", "0");
+  const saves = el("strong", "match-number", "0");
+  const row = el("div", "shootout-row");
+  row.append(el("span", "", "⚽ Gols"), goals, el("span", "", "×"), saves, el("span", "", "Defesas 🧤"));
+  board.append(row);
+  top.append(el("div", "hud-break"), board);
+  return { goals, saves };
 }
