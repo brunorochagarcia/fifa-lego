@@ -1,5 +1,5 @@
 import { createBall, resetBall, stepBall, type BallEvent } from "./Ball";
-import { DRIBBLE, GOAL, KEEPER, KICK, PITCH, PLAYER, SIM_STEP } from "./constants";
+import { DRIBBLE, GOAL, IMPACT, KEEPER, KICK, PITCH, PLAYER, SIM_STEP, SLIDE } from "./constants";
 import { createKeeper, stepKeeper, type KeeperEvent, type KeeperState } from "./Goalkeeper";
 import { IDLE_INTENT, type PassStyle, type PlayerIntent } from "./intent";
 import { createPlayer, footPoint, stepPlayer, type PlayerEvent, type PlayerState } from "./Player";
@@ -35,14 +35,21 @@ interface Brain {
   shotPower: number | null;
   aimZ: number;
   passCooldown: number;
+  tackleCooldown: number;
 }
 
 export const GOALS_TO_WIN = 5;
 const CELEBRATION_TIME = 3;
 /** O time da IA corre um pouco menos (para a disputa ser justa com uma criança). */
 const RIVAL_PACE = 0.88;
-/** Para tomar a bola: o pé precisa estar mais perto dela que o do dono, por este tempo. */
-const TACKLE = { margin: 0.12, time: 0.25, lostCooldown: 0.6 };
+/**
+ * Dividida (sem carrinho): o pé do adversário perto da bola por um tempo
+ * toma a bola. Você toma mais rápido que a IA (a disputa é com uma criança);
+ * quem está no sprint perde mais fácil (a bola vai mais solta).
+ */
+const STEAL = { radius: 0.8, userTime: 0.3, rivalTime: 0.55, sprintFactor: 0.7, lostCooldown: 0.6 };
+/** A IA dá carrinho a esta distância de quem está com a bola, de vez em quando. */
+const AI_TACKLE = { range: 2.2, chance: 0.012, cooldown: 4 };
 const SWITCH_COOLDOWN = 0.6;
 /** A IA chuta a partir desta distância do gol (m) e erra a mira até esta largura (m). */
 const SHOT_RANGE = 14;
@@ -87,7 +94,7 @@ export class Match {
       return { id: `${team}-${index}`, team, index, state, before: pose(state) };
     };
     this.players = [make("user", 0), make("user", 1), make("rival", 0), make("rival", 1)];
-    for (const p of this.players) this.brains.set(p.id, { shotPower: null, aimZ: 0, passCooldown: 0 });
+    for (const p of this.players) this.brains.set(p.id, { shotPower: null, aimZ: 0, passCooldown: 0, tackleCooldown: 0 });
     const keeper = (team: TeamId): MatchKeeper => {
       const state = createKeeper(attackDir(team) === 1 ? -1 : 1); // defende o gol de trás
       return { id: `${team}-gk`, team, state, before: pose(state) };
@@ -137,6 +144,7 @@ export class Match {
       for (const event of playerEvents) {
         events.push({ ...event, who: p.id });
         if (event.type === "kickContact" && event.pass) this.afterPass(p, events);
+        if (event.type === "slideBall") this.loseBall(this.owner, p);
       }
     }
 
@@ -154,7 +162,7 @@ export class Match {
       for (const event of keeperEvents) events.push({ ...event, who: k.id });
     }
 
-    this.separateBodies();
+    this.collideBodies(events);
     this.owner = this.players.find((p) => p.state.hasBall) ?? null;
     if (this.owner?.team === "user") this.setControl(this.owner, events);
 
@@ -177,7 +185,10 @@ export class Match {
   }
 
   private tick(h: number): void {
-    for (const brain of this.brains.values()) brain.passCooldown = Math.max(0, brain.passCooldown - h);
+    for (const brain of this.brains.values()) {
+      brain.passCooldown = Math.max(0, brain.passCooldown - h);
+      brain.tackleCooldown = Math.max(0, brain.tackleCooldown - h);
+    }
     if (this.receiver && (this.receiver.time -= h) <= 0) this.receiver = null;
     if (this.passer && (this.passer.time -= h) <= 0) this.passer = null;
     this.switchTimer = Math.max(0, this.switchTimer - h);
@@ -223,15 +234,17 @@ export class Match {
   // ---------------------------------------------------------------- posse de bola
 
   /**
-   * Só um jogador conduz por vez. Quem chega com o pé mais perto da bola
-   * que o dono, e fica ali um instante, toma a bola (o dono perde o
-   * domínio por um tempo). Colega não toma bola do colega.
+   * Só um jogador conduz por vez. O adversário que fica com o pé perto da
+   * bola por um instante toma a bola (o dono perde o domínio por um
+   * tempo). Colega não toma bola do colega. Carrinho e trombada são à parte.
    */
   private resolvePossession(h: number): void {
     const ball = this.ball;
     const reach = (p: Footballer): number => flatDistance(footPoint(p.state), ball.position);
     const eligible = (p: Footballer): boolean =>
       p.state.controlCooldown === 0 &&
+      p.state.slideTime === null &&
+      p.state.downTime === 0 &&
       (p.state.kickTime === null || p.state.kickTime < KICK.windup) &&
       !ball.held &&
       ball.inGoal === 0 &&
@@ -245,17 +258,18 @@ export class Match {
           this.contest.delete(p.id);
           continue;
         }
-        if (reach(p) + TACKLE.margin < reach(owner)) {
-          const time = (this.contest.get(p.id) ?? 0) + h;
-          this.contest.set(p.id, time);
-          if (time >= TACKLE.time) {
-            owner.state.controlCooldown = TACKLE.lostCooldown;
-            owner.state.hasBall = false;
-            owner = p;
-            this.contest.clear();
-            break;
-          }
-        } else this.contest.delete(p.id);
+        const before = this.contest.get(p.id) ?? 0;
+        const time = reach(p) < STEAL.radius ? before + h : Math.max(0, before - h);
+        this.contest.set(p.id, time);
+        const needed =
+          (p.team === "user" ? STEAL.userTime : STEAL.rivalTime) * (owner.state.sprinting ? STEAL.sprintFactor : 1);
+        if (time >= needed) {
+          owner.state.controlCooldown = STEAL.lostCooldown;
+          owner.state.hasBall = false;
+          owner = p;
+          this.contest.clear();
+          break;
+        }
       }
     } else {
       const candidates = this.players.filter(eligible).sort((a, b) => reach(a) - reach(b));
@@ -275,11 +289,15 @@ export class Match {
     const me = this.human;
     const mate = this.players.find((p) => p.team === me.team && p !== me);
     let move = intent.move;
+    // Sem a bola, com o adversário conduzindo: o botão de chute vira carrinho.
+    const defending = this.owner !== null && this.owner.team !== me.team;
+    const tackle = Boolean(intent.tackle) || (defending && intent.kick && me.state.charge === null);
+    const kick = defending && me.state.charge === null ? false : intent.kick;
     // Recebendo um passe sem mexer no direcional: corre sozinho para a bola.
     if (this.receiver?.id === me.id && Math.hypot(move.x, move.z) < 0.2 && !me.state.hasBall) {
       move = this.moveTo(me, intercept(this.ball.position, this.ball.velocity, 0.3), 1);
     }
-    return { ...intent, move, passTarget: mate && intent.pass ? this.passTarget(mate, intent.pass) : null };
+    return { ...intent, move, kick, tackle, passTarget: mate && intent.pass ? this.passTarget(mate, intent.pass) : null };
   }
 
   private passTarget(mate: Footballer, style: PassStyle): { x: number; z: number } {
@@ -356,7 +374,7 @@ export class Match {
     );
     if (chaser === p) {
       const far = flatDistance(p.state.position, target) > 8;
-      return { ...this.idle(this.moveTo(p, target, pace)), sprint: far };
+      return { ...this.idle(this.moveTo(p, target, pace)), sprint: far, tackle: this.wantsTackle(p) };
     }
     const ownGoalX = -d * PITCH.halfLength;
     const cover = { x: ownGoalX + (ball.x - ownGoalX) * 0.45, z: ball.z * 0.5 };
@@ -413,6 +431,29 @@ export class Match {
     return { ...IDLE_INTENT, move: { x: move.x * pace, z: move.z * pace } };
   }
 
+  /** Carrinho da IA: perto de quem está com a bola, de frente para ela, às vezes. */
+  private wantsTackle(p: Footballer): boolean {
+    const owner = this.owner;
+    const brain = this.brains.get(p.id)!;
+    if (!owner || owner.team === p.team || brain.tackleCooldown > 0) return false;
+    const me = p.state;
+    const dx = this.ball.position.x - me.position.x;
+    const dz = this.ball.position.z - me.position.z;
+    const distance = Math.hypot(dx, dz);
+    const facingBall = (Math.sin(me.facing) * dx + Math.cos(me.facing) * dz) / (distance || 1) > 0.8;
+    if (distance > AI_TACKLE.range || distance < 0.9 || !facingBall || this.random() > AI_TACKLE.chance) return false;
+    brain.tackleCooldown = AI_TACKLE.cooldown;
+    return true;
+  }
+
+  /** Quem estava com a bola perde o domínio (carrinho ou trombada). */
+  private loseBall(owner: Footballer | null, by: Footballer): void {
+    if (!owner || owner === by) return;
+    owner.state.hasBall = false;
+    owner.state.controlCooldown = Math.max(owner.state.controlCooldown, STEAL.lostCooldown);
+    this.contest.clear();
+  }
+
   private idle(move: { x: number; z: number }): PlayerIntent {
     return { ...IDLE_INTENT, move };
   }
@@ -434,6 +475,97 @@ export class Match {
   }
 
   // ---------------------------------------------------------------- corpos
+
+  /**
+   * Trombadas: dois corpos que se encostam trocam velocidade (como bolas de
+   * bilhar amortecidas) e são separados. Quanto mais rápido se aproximavam,
+   * maior o tranco: quem conduz perde a bola e, forte o bastante (ou no
+   * carrinho), quem foi atingido cai. Colegas só se empurram.
+   */
+  private collideBodies(events: GameEvent[]): void {
+    const minDistance = PLAYER.radius * 2;
+    for (let i = 0; i < this.players.length; i++) {
+      for (let j = i + 1; j < this.players.length; j++) {
+        const A = this.players[i];
+        const B = this.players[j];
+        const a = A.state;
+        const b = B.state;
+        const dx = b.position.x - a.position.x;
+        const dz = b.position.z - a.position.z;
+        const distance = Math.hypot(dx, dz);
+        if (distance >= minDistance || distance < 1e-6) continue;
+        const nx = dx / distance;
+        const nz = dz / distance;
+        // Quanto cada um vinha "para cima" do outro, antes do choque.
+        const aInto = a.velocity.x * nx + a.velocity.z * nz;
+        const bInto = -(b.velocity.x * nx + b.velocity.z * nz);
+        const approach = aInto + bInto;
+        if (approach > 0) {
+          const impulse = (approach * (1 + IMPACT.restitution)) / 2;
+          a.velocity.x -= impulse * nx;
+          a.velocity.z -= impulse * nz;
+          b.velocity.x += impulse * nx;
+          b.velocity.z += impulse * nz;
+          if (A.team !== B.team) this.impact(A, B, aInto, bInto, approach, { x: nx, z: nz }, events);
+        }
+      }
+    }
+    this.separateBodies();
+  }
+
+  private impact(
+    A: Footballer,
+    B: Footballer,
+    aInto: number,
+    bInto: number,
+    approach: number,
+    n: { x: number; z: number },
+    events: GameEvent[],
+  ): void {
+    const sliding = (p: Footballer): boolean => p.state.slideTime !== null && p.state.slideTime < SLIDE.active;
+    let victim: Footballer | null = null;
+    if (sliding(A) && !sliding(B)) victim = B;
+    else if (sliding(B) && !sliding(A)) victim = A;
+    else if (approach >= IMPACT.fall) victim = aInto < bInto ? A : B; // cai quem vinha mais devagar
+    const hitter = victim === A ? B : A;
+
+    if (victim && victim.state.downTime === 0) {
+      // B é empurrado no sentido de n; A, no contrário.
+      const pushOf = (p: Footballer) => (p === B ? n : { x: -n.x, z: -n.z });
+      const shatter = approach >= IMPACT.shatter;
+      // De frente, os dois correndo: os dois desmontam.
+      const headOn = shatter && !sliding(hitter) && aInto > 4 && bInto > 4;
+      this.knockDown(victim, hitter, approach, shatter, pushOf(victim), events);
+      if (headOn) this.knockDown(hitter, victim, approach, true, pushOf(hitter), events);
+      else events.push({ type: "bump", strength: approach, fall: false, who: hitter.id });
+      return;
+    }
+    if (approach < 1.5) return;
+    if (approach >= IMPACT.looseBall) {
+      if (A.state.hasBall) this.loseBall(A, B);
+      if (B.state.hasBall) this.loseBall(B, A);
+    }
+    events.push({ type: "bump", strength: approach, fall: false, who: A.id });
+    events.push({ type: "bump", strength: approach, fall: false, who: B.id });
+  }
+
+  /** Derrubado (ou desmontado): perde a bola e fica um tempo no chão. */
+  private knockDown(
+    p: Footballer,
+    by: Footballer,
+    strength: number,
+    shatter: boolean,
+    push: { x: number; z: number },
+    events: GameEvent[],
+  ): void {
+    if (p.state.downTime > 0) return;
+    this.loseBall(p, by);
+    p.state.downTime = shatter ? IMPACT.shatterTime : IMPACT.downTime;
+    p.state.slideTime = null;
+    p.state.velocity.x *= shatter ? 0.2 : 0.6;
+    p.state.velocity.z *= shatter ? 0.2 : 0.6;
+    events.push({ type: "bump", strength, fall: true, shatter, push, who: p.id });
+  }
 
   /** Ninguém atravessa ninguém: empurra os dois para fora (goleiro deitado não conta). */
   private separateBodies(): void {

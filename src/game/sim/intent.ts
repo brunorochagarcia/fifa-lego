@@ -14,6 +14,8 @@ export interface PlayerIntent {
   passTarget?: { x: number; z: number } | null;
   /** Correr (sprint): mais rápido, mas a bola vai mais solta no pé. */
   sprint: boolean;
+  /** Carrinho (sem a bola): se joga no chão deslizando para tirar a bola. */
+  tackle?: boolean;
 }
 
 /**

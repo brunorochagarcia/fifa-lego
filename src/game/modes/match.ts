@@ -7,7 +7,7 @@ import { PlayerView } from "../view/PlayerView";
 import type { GameMode, ModeContext } from "./mode";
 
 const HELP =
-  "Setas: correr · Shift: sprint · J: passe · I: enfiada · L: cruzamento · Espaço: segure e solte para chutar";
+  "Setas: correr · S: passe · W: enfiada · A: cruzamento · D: chute (segure) · Q ou D sem a bola: carrinho · Shift/E: correr mais";
 
 /** Partida 2 × 2 (M2): você e um colega contra o time da IA; quem fizer 5 gols vence. */
 export function createMatch({ scene, shadows, hud, lineup }: ModeContext): GameMode {

@@ -94,6 +94,41 @@ export const DRIBBLE = {
   grip: 25,
 } as const;
 
+/** Carrinho: se joga deslizando no chão; só a parte do começo ("ativa") tira a bola. */
+export const SLIDE = {
+  speed: 8.5,
+  /** Freio da grama no deslize (m/s²). */
+  friction: 9,
+  active: 0.5,
+  duration: 0.95,
+  /** Distância do corpo até o pé esticado, e o raio em que o pé pega a bola. */
+  reach: 0.75,
+  pokeRadius: 0.75,
+  /** A bola sai do pé com esta velocidade (para a frente do carrinho). */
+  pokeSpeed: 6.5,
+  /** Depois de levantar, espera isto para poder dar outro. */
+  cooldown: 0.8,
+} as const;
+
+/** Trombadas entre jogadores (velocidades de aproximação em m/s). */
+export const IMPACT = {
+  /** 0 = grudam, 1 = quicam como bolas de bilhar. */
+  restitution: 0.35,
+  /** Trombada a partir disto: quem está com a bola perde o domínio. */
+  looseBall: 3,
+  /** A partir disto: quem foi atingido cai. */
+  fall: 6,
+  /** Tempo caído no chão até levantar. */
+  downTime: 1.35,
+  /**
+   * A partir disto o boneco DESMONTA (é de Lego!): dois correndo de frente
+   * (6,5 + 6,5) ou carrinho em quem vem correndo. Andar/sprint em quem está
+   * parado não chega lá. Fica mais tempo "no chão": as peças voltam sozinhas.
+   */
+  shatter: 11,
+  shatterTime: 2.4,
+} as const;
+
 /** Passo fixo da simulação: 60 vezes por segundo, igual em qualquer aparelho. */
 export const SIM_STEP = 1 / 60;
 

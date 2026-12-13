@@ -10,6 +10,8 @@ export const ANIMATIONS = [
   "diveLeft",
   "diveRight",
   "holdBall",
+  "slide",
+  "fall",
 ] as const;
 export type AnimationName = (typeof ANIMATIONS)[number];
 
@@ -22,13 +24,21 @@ export const ANIMATION_LABELS: Record<AnimationName, string> = {
   diveLeft: "Ponte (esquerda)",
   diveRight: "Ponte (direita)",
   holdBall: "Segurar a bola",
+  slide: "Carrinho",
+  fall: "Caindo",
 };
+
+/** Carrinho (deslizar + levantar) e queda (cair + ficar no chão + levantar), em segundos. */
+export const SLIDE_DURATION = 1.0;
+export const FALL_DURATION = 1.5;
 
 /** Animações que tocam uma vez e voltam sozinhas para "parado" (duração em segundos). */
 const ONE_SHOT: Partial<Record<AnimationName, number>> = {
   kick: 1.0,
   diveLeft: 1.6,
   diveRight: 1.6,
+  slide: SLIDE_DURATION,
+  fall: FALL_DURATION,
 };
 
 /** Pose-alvo em ângulos "humanos" (positivo = para frente / para cima). */
@@ -46,6 +56,8 @@ interface Pose {
   squash: number;
   /** Corpo inteiro tomba de lado, girando nos pés (positivo = para a esquerda dele). */
   bodyRoll: number;
+  /** Corpo inteiro tomba para frente/trás, girando nos pés (positivo = de cara no chão). */
+  bodyPitch: number;
 }
 
 export type AnimationChannel = keyof Pose;
@@ -66,6 +78,7 @@ const SPRINGS: Record<Channel, SpringConfig> = {
   bodyY: { stiffness: 500, damping: 30 },
   squash: { stiffness: 260, damping: 7 },
   bodyRoll: { stiffness: 180, damping: 16 },
+  bodyPitch: { stiffness: 170, damping: 15 },
 };
 
 const KICK_DURATION = 1.0;
@@ -147,6 +160,7 @@ export class RubberAnimator {
     j.head.rotation.x = s("headPitch");
 
     j.body.rotation.z = s("bodyRoll");
+    j.body.rotation.x = s("bodyPitch");
     j.body.position.y = Math.max(0, s("bodyY"));
     const squash = Math.max(0.5, s("squash"));
     const side = 1 / Math.sqrt(squash);
@@ -171,6 +185,10 @@ export class RubberAnimator {
         return divePose(t, -1);
       case "holdBall":
         return holdBallPose(t);
+      case "slide":
+        return slidePose(t);
+      case "fall":
+        return fallPose(t);
     }
   }
 }
@@ -190,6 +208,7 @@ function idlePose(t: number): Pose {
     bodyY: 0,
     squash: 1 + 0.015 * breath,
     bodyRoll: 0,
+    bodyPitch: 0,
   };
 }
 
@@ -207,6 +226,7 @@ function runPose(t: number): Pose {
     bodyY: 0.1 * lift,
     squash: 1 - 0.08 * (1 - lift),
     bodyRoll: 0,
+    bodyPitch: 0,
   };
 }
 
@@ -265,6 +285,7 @@ function celebratePose(t: number): Pose {
     bodyY: height,
     squash,
     bodyRoll: 0,
+    bodyPitch: 0,
   };
 }
 
@@ -284,6 +305,7 @@ function keeperReadyPose(t: number): Pose {
     bodyY: 0,
     squash: 0.93 + 0.02 * bounce,
     bodyRoll: 0,
+    bodyPitch: 0,
   };
 }
 
@@ -309,6 +331,38 @@ function divePose(t: number, side: 1 | -1): Pose {
   pose.legB = -0.35 * side * lying;
   pose.torsoLean = 0.05;
   pose.squash = t < 0.5 ? 1.08 : 1;
+  return pose;
+}
+
+/** Carrinho: deita para trás com as pernas esticadas na frente, desliza e levanta. */
+function slidePose(t: number): Pose {
+  const pose = idlePose(t);
+  const down = Math.min(1, t / 0.12);
+  const getUp = t < 0.6 ? 0 : Math.min(1, (t - 0.6) / 0.35);
+  const lying = down * (1 - getUp);
+  pose.bodyPitch = -1.15 * lying;
+  pose.legA = 1.35 * lying; // perna do carrinho, esticada no chão
+  pose.legB = 0.6 * lying;
+  pose.armA = -0.7 * lying;
+  pose.armB = 0.4 * lying;
+  pose.armSpread = 0.1 + 0.6 * lying;
+  pose.headPitch = 0.5 * lying;
+  return pose;
+}
+
+/** Trombou e caiu: cai de cara, fica um pouco no chão e levanta. */
+function fallPose(t: number): Pose {
+  const pose = idlePose(t);
+  const down = Math.min(1, t / 0.25);
+  const getUp = t < 1.05 ? 0 : Math.min(1, (t - 1.05) / 0.4);
+  const lying = down * (1 - getUp);
+  pose.bodyPitch = 1.4 * lying;
+  pose.armA = 2.4 * lying; // braços na frente, para amortecer
+  pose.armB = 2.2 * lying;
+  pose.armSpread = 0.1 + 0.4 * lying;
+  pose.legA = -0.3 * lying;
+  pose.headPitch = -0.6 * lying;
+  pose.squash = t < 0.3 ? 0.9 : 1;
   return pose;
 }
 

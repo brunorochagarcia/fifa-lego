@@ -13,7 +13,7 @@ export function createFreePlay({ scene, shadows, hud, lineup }: ModeContext): Ga
   views.player.setSpec(lineup.user.player);
   views.keeper.setSpec(lineup.rival.keeper);
   broadcast.snapTo(sandbox.ball.position.x);
-  hud.setHelp("Setas ou WASD: correr · Espaço: segure e solte para chutar");
+  hud.setHelp("Setas: correr · D ou Espaço: segure e solte para chutar · Shift: correr mais");
   const score = createScore(hud.top);
   let shown = "";
   // Só no modo de desenvolvimento: deixa o console mexer na simulação (testar lances).

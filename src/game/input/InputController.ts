@@ -8,21 +8,25 @@ interface ScreenStick {
 
 const JOYSTICK_RADIUS = 60; // px
 const GAMEPAD_DEADZONE = 0.2;
-const KICK_KEYS = new Set(["Space", "KeyK"]);
-const PASS_KEYS: Record<string, PassStyle> = { KeyJ: "rasteiro", KeyI: "enfiada", KeyL: "alto" };
-const SPRINT_KEYS = new Set(["ShiftLeft", "ShiftRight"]);
-/** Xbox: A passe, Y enfiada, X cruzamento, B chute, RB/RT correr. */
-const PAD = { pass: 0, kick: 1, lofted: 2, through: 3, sprint: [5, 7] } as const;
+/**
+ * Teclado "estilo console no PC": a mão direita corre nas setas e a
+ * esquerda faz tudo com a bola, sem sair do lugar:
+ *   W enfiada · A cruzamento · S passe · D chute · Q carrinho · Shift/E correr.
+ * Espaço também chuta (era o chute antigo, e é o que os pênaltis usam).
+ */
+const KICK_KEYS = new Set(["KeyD", "Space"]);
+const PASS_KEYS: Record<string, PassStyle> = { KeyS: "rasteiro", KeyW: "enfiada", KeyA: "alto" };
+const SPRINT_KEYS = new Set(["ShiftLeft", "ShiftRight", "KeyE"]);
+const TACKLE_KEYS = new Set(["KeyQ"]);
+/** Xbox: A passe, Y enfiada, X cruzamento, B chute (sem a bola, carrinho), LB carrinho, RB/RT correr. */
+const PAD = { pass: 0, kick: 1, lofted: 2, through: 3, tackle: 4, sprint: [5, 7] } as const;
 const DIRECTION_KEYS: Record<string, [number, number]> = {
   ArrowUp: [0, 1],
-  KeyW: [0, 1],
   ArrowDown: [0, -1],
-  KeyS: [0, -1],
   ArrowLeft: [-1, 0],
-  KeyA: [-1, 0],
   ArrowRight: [1, 0],
-  KeyD: [1, 0],
 };
+const GAME_KEYS = new Set([...Object.keys(DIRECTION_KEYS), ...KICK_KEYS, ...Object.keys(PASS_KEYS), ...TACKLE_KEYS]);
 
 /**
  * Junta teclado, controle de videogame e toque (joystick + botão) numa
@@ -37,7 +41,7 @@ export class InputController {
 
   constructor(hud: HTMLElement) {
     window.addEventListener("keydown", (event) => {
-      if (event.code in DIRECTION_KEYS || KICK_KEYS.has(event.code) || event.code in PASS_KEYS) event.preventDefault();
+      if (GAME_KEYS.has(event.code)) event.preventDefault();
       this.keys.add(event.code);
     });
     window.addEventListener("keyup", (event) => this.keys.delete(event.code));
@@ -52,6 +56,7 @@ export class InputController {
     const kick = this.touchKick || [...KICK_KEYS].some((k) => this.keys.has(k)) || this.gamepadButton(PAD.kick);
     const sprint = [...SPRINT_KEYS].some((k) => this.keys.has(k)) || this.gamepadButton(...PAD.sprint);
     const pass = this.readPass();
+    const tackle = [...TACKLE_KEYS].some((k) => this.keys.has(k)) || this.gamepadButton(PAD.tackle);
 
     // Frente da câmera achatada no chão; a direita é ela girada 90°.
     const length = Math.hypot(cameraForward.x, cameraForward.z) || 1;
@@ -62,6 +67,7 @@ export class InputController {
       kick,
       pass,
       sprint,
+      tackle,
     };
   }
 

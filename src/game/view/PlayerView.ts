@@ -11,6 +11,7 @@ import { PLAYER } from "../sim/constants";
 import type { PlayerState } from "../sim/Player";
 import type { GameEvent, Pose } from "../sim/world";
 import { angleDelta, lerp } from "../sim/vec";
+import { FigureShatter } from "./FigureShatter";
 
 /** O boneco foi desenhado com ~2,3 de altura; no campo ele tem 1,7 m. */
 const FIGURE_SCALE = PLAYER.height / 2.28;
@@ -26,12 +27,14 @@ export class PlayerView {
   private readonly figure: BlockFigure;
   private readonly animator: RubberAnimator;
   private readonly marker: TransformNode;
+  private readonly shatter: FigureShatter;
 
   constructor(scene: Scene, shadows: ShadowGenerator) {
     this.figure = new BlockFigure(scene, shadows);
     this.figure.root.scaling.setAll(FIGURE_SCALE);
     this.animator = new RubberAnimator(this.figure.joints);
     this.marker = createMarker(scene);
+    this.shatter = new FigureShatter(this.figure.joints, this.figure.root);
   }
 
   setSpec(spec: CharacterSpec): void {
@@ -46,8 +49,23 @@ export class PlayerView {
   /** `who`: na partida, só reage aos eventos deste jogador. */
   handle(events: readonly GameEvent[], who?: string): void {
     for (const event of events) {
-      if (event.type === "kickStart" && event.who === who) this.animator.play("kick", KICK_ANIMATION_RATE);
-      if (event.type === "reset") this.animator.play("idle");
+      if (event.type === "reset") {
+        this.shatter.cancel();
+        this.animator.play("idle");
+      }
+      // No treino os eventos não têm `who` (só há um jogador): aí vale qualquer um.
+      if (("who" in event ? event.who : undefined) !== who) continue;
+      if (event.type === "kickStart") this.animator.play("kick", KICK_ANIMATION_RATE);
+      if (event.type === "slideStart") this.animator.play("slide");
+      if (event.type === "bump") {
+        if (event.shatter && event.push) this.shatter.start(event.push, event.strength);
+        else if (event.fall) this.animator.play("fall");
+        else {
+          // Tranco: o corpo balança nas molas e volta sozinho.
+          const k = Math.min(1, event.strength / 6);
+          this.animator.react({ torsoLean: -5 * k, headPitch: -6 * k, armSpread: 6 * k, squash: -3 * k });
+        }
+      }
     }
   }
 
@@ -66,8 +84,14 @@ export class PlayerView {
     this.marker.position.set(x, 0, z);
     this.marker.rotation.y = facing;
 
+    // Desmontado: as peças se mexem sozinhas; as molas esperam o boneco remontar.
+    if (this.shatter.active) {
+      if (!this.shatter.update(dt)) this.animator.play("idle");
+      return;
+    }
+
     const action = this.animator.current;
-    if (action !== "kick" && action !== "celebrate") {
+    if (action !== "kick" && action !== "celebrate" && action !== "slide" && action !== "fall") {
       const speed = Math.hypot(player.velocity.x, player.velocity.z);
       if (speed > RUN_THRESHOLD) {
         if (action !== "run") this.animator.play("run");

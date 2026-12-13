@@ -1,5 +1,5 @@
 import { isRolling, type BallState } from "./Ball";
-import { BALL, BOARDS, DRIBBLE, GOAL, KICK, PITCH, PLAYER } from "./constants";
+import { BALL, BOARDS, DRIBBLE, GOAL, KICK, PITCH, PLAYER, SLIDE } from "./constants";
 import type { PassStyle, PlayerIntent } from "./intent";
 import { angleDelta, clamp, groundDistance, vec3, type Vec3 } from "./vec";
 
@@ -8,7 +8,20 @@ export type PlayerEvent =
   /** Soltou o botão: começa o movimento do chute (a animação toca agora). */
   | { type: "kickStart"; power: number; who?: string }
   /** O pé pegou na bola. */
-  | { type: "kickContact"; power: number; speed: number; pass?: boolean; who?: string };
+  | { type: "kickContact"; power: number; speed: number; pass?: boolean; who?: string }
+  /** Começou o carrinho; e o pé do carrinho pegou na bola. */
+  | { type: "slideStart"; who?: string }
+  | { type: "slideBall"; who?: string }
+  /** Trombada: `strength` é a velocidade de aproximação; `fall` se caiu. */
+  | {
+      type: "bump";
+      strength: number;
+      fall: boolean;
+      /** Batida tão forte que o boneco desmonta; `push` é para onde as peças voam. */
+      shatter?: boolean;
+      push?: { x: number; z: number };
+      who?: string;
+    };
 
 export interface PlayerState {
   /** Posição no chão (y é sempre 0 nos pés). */
@@ -35,6 +48,14 @@ export interface PlayerState {
   sprinting: boolean;
   /** Esperando um passe: consegue dominar bola mais forte (o "primeiro toque"). */
   receiving: boolean;
+  /** Tempo desde que se jogou no carrinho (null = não está no carrinho). */
+  slideTime: number | null;
+  /** O pé do carrinho já pegou na bola (só pega uma vez). */
+  slidePoked: boolean;
+  wasTackleHeld: boolean;
+  tackleCooldown: number;
+  /** Caído no chão depois de uma trombada: tempo até levantar. */
+  downTime: number;
 }
 
 export function createPlayer(x = 0, z = 0, facing = Math.PI / 2): PlayerState {
@@ -53,6 +74,11 @@ export function createPlayer(x = 0, z = 0, facing = Math.PI / 2): PlayerState {
     blocked: false,
     sprinting: false,
     receiving: false,
+    slideTime: null,
+    slidePoked: false,
+    wasTackleHeld: false,
+    tackleCooldown: 0,
+    downTime: 0,
   };
 }
 
@@ -73,11 +99,28 @@ export function stepPlayer(
   h: number,
   events: PlayerEvent[],
 ): void {
+  player.controlCooldown = Math.max(0, player.controlCooldown - h);
+  player.tackleCooldown = Math.max(0, player.tackleCooldown - h);
+  if (player.downTime > 0 || player.slideTime !== null) {
+    // No chão (caído ou no carrinho): os botões não fazem nada, o corpo só desliza.
+    player.wasKickHeld = intent.kick;
+    player.wasPassHeld = intent.pass !== null;
+    player.wasTackleHeld = Boolean(intent.tackle);
+    player.hasBall = false;
+    player.charge = null;
+    player.kickTime = null;
+    if (player.slideTime !== null) slide(player, ball, h, events);
+    else {
+      player.downTime = Math.max(0, player.downTime - h);
+      brake(player, 14, h);
+    }
+    return;
+  }
+  if (startSlide(player, intent, events)) return;
   updateKickButton(player, intent, h, events);
   updatePassButton(player, intent, events);
   move(player, intent, h);
   if (player.kickTime !== null) updateKick(player, intent, ball, h, events);
-  player.controlCooldown = Math.max(0, player.controlCooldown - h);
   dribble(player, ball, h);
   if (!player.hasBall && !ball.held) bumpBall(player, ball);
 }
@@ -127,11 +170,7 @@ function move(player: PlayerState, intent: PlayerIntent, h: number): void {
   const k = dv > maxDv ? maxDv / dv : 1;
   player.velocity.x += dvx * k;
   player.velocity.z += dvz * k;
-
-  const p = player.position;
-  p.x = clamp(p.x + player.velocity.x * h, -BOARDS.x + PLAYER.radius, BOARDS.x - PLAYER.radius);
-  p.z = clamp(p.z + player.velocity.z * h, -BOARDS.z + PLAYER.radius, BOARDS.z - PLAYER.radius);
-  keepOutOfGoals(p);
+  integrate(player, h);
 
   if (amount > 0.1) {
     const target = Math.atan2(intent.move.x, intent.move.z);
@@ -139,6 +178,61 @@ function move(player: PlayerState, intent: PlayerIntent, h: number): void {
     const maxTurn = (player.hasBall ? PLAYER.dribbleTurnRate : PLAYER.turnRate) * h;
     player.facing += clamp(turn, -maxTurn, maxTurn);
   }
+}
+
+/** Anda com a velocidade atual, sem passar da mureta nem entrar no gol. */
+function integrate(player: PlayerState, h: number): void {
+  const p = player.position;
+  p.x = clamp(p.x + player.velocity.x * h, -BOARDS.x + PLAYER.radius, BOARDS.x - PLAYER.radius);
+  p.z = clamp(p.z + player.velocity.z * h, -BOARDS.z + PLAYER.radius, BOARDS.z - PLAYER.radius);
+  keepOutOfGoals(p);
+}
+
+/** Freia (atrito com a grama), sem virar para trás. */
+function brake(player: PlayerState, deceleration: number, h: number): void {
+  const speed = Math.hypot(player.velocity.x, player.velocity.z);
+  const k = speed > 0 ? Math.max(0, speed - deceleration * h) / speed : 0;
+  player.velocity.x *= k;
+  player.velocity.z *= k;
+  integrate(player, h);
+}
+
+/** Apertou o carrinho sem a bola: se joga para onde aponta o direcional (ou para a frente). */
+function startSlide(player: PlayerState, intent: PlayerIntent, events: PlayerEvent[]): boolean {
+  const pressed = Boolean(intent.tackle) && !player.wasTackleHeld;
+  player.wasTackleHeld = Boolean(intent.tackle);
+  if (!pressed || player.hasBall || player.kickTime !== null || player.tackleCooldown > 0) return false;
+  if (Math.hypot(intent.move.x, intent.move.z) > 0.2) player.facing = Math.atan2(intent.move.x, intent.move.z);
+  const speed = Math.max(SLIDE.speed, Math.hypot(player.velocity.x, player.velocity.z) + 1.5);
+  player.velocity.x = Math.sin(player.facing) * speed;
+  player.velocity.z = Math.cos(player.facing) * speed;
+  player.slideTime = 0;
+  player.slidePoked = false;
+  player.charge = null;
+  events.push({ type: "slideStart" });
+  return true;
+}
+
+/** Deslizando: o pé esticado na frente tira a bola de quem estiver com ela. */
+function slide(player: PlayerState, ball: BallState, h: number, events: PlayerEvent[]): void {
+  const time = (player.slideTime ?? 0) + h;
+  player.slideTime = time >= SLIDE.duration ? null : time;
+  if (player.slideTime === null) player.tackleCooldown = SLIDE.cooldown;
+  brake(player, SLIDE.friction, h);
+
+  if (time > SLIDE.active || player.slidePoked || ball.held || ball.position.y > 0.5) return;
+  const dx = Math.sin(player.facing);
+  const dz = Math.cos(player.facing);
+  const foot = { x: player.position.x + dx * SLIDE.reach, z: player.position.z + dz * SLIDE.reach };
+  if (Math.hypot(foot.x - ball.position.x, foot.z - ball.position.z) > SLIDE.pokeRadius) return;
+  player.slidePoked = true;
+  ball.velocity = vec3(
+    dx * SLIDE.pokeSpeed + player.velocity.x * 0.3,
+    1.2,
+    dz * SLIDE.pokeSpeed + player.velocity.z * 0.3,
+  );
+  ball.position.y = Math.max(ball.position.y, BALL.radius + 0.01);
+  events.push({ type: "slideBall" });
 }
 
 /**
