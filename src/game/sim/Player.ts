@@ -1,13 +1,14 @@
 import { isRolling, type BallState } from "./Ball";
 import { BALL, BOARDS, DRIBBLE, GOAL, KICK, PITCH, PLAYER } from "./constants";
-import type { PlayerIntent } from "./intent";
+import type { PassStyle, PlayerIntent } from "./intent";
 import { angleDelta, clamp, groundDistance, vec3, type Vec3 } from "./vec";
 
+/** `who` diz qual jogador foi (na partida há vários; no treino, fica vazio). */
 export type PlayerEvent =
   /** Soltou o botão: começa o movimento do chute (a animação toca agora). */
-  | { type: "kickStart"; power: number }
+  | { type: "kickStart"; power: number; who?: string }
   /** O pé pegou na bola. */
-  | { type: "kickContact"; power: number; speed: number };
+  | { type: "kickContact"; power: number; speed: number; pass?: boolean; who?: string };
 
 export interface PlayerState {
   /** Posição no chão (y é sempre 0 nos pés). */
@@ -25,6 +26,15 @@ export interface PlayerState {
   /** A bola está colada no pé (conduzindo). */
   hasBall: boolean;
   wasKickHeld: boolean;
+  wasPassHeld: boolean;
+  /** Passe em andamento: o ponto para onde a bola vai no toque, e o tipo de passe. */
+  passTarget: { x: number; z: number; style: PassStyle } | null;
+  /** Outro jogador está com a bola: este não pode dominá-la (só disputar). */
+  blocked: boolean;
+  /** Correndo no sprint (a bola vai mais à frente do pé). */
+  sprinting: boolean;
+  /** Esperando um passe: consegue dominar bola mais forte (o "primeiro toque"). */
+  receiving: boolean;
 }
 
 export function createPlayer(x = 0, z = 0, facing = Math.PI / 2): PlayerState {
@@ -38,15 +48,21 @@ export function createPlayer(x = 0, z = 0, facing = Math.PI / 2): PlayerState {
     controlCooldown: 0,
     hasBall: false,
     wasKickHeld: false,
+    wasPassHeld: false,
+    passTarget: null,
+    blocked: false,
+    sprinting: false,
+    receiving: false,
   };
 }
 
 /** Onde fica o pé que conduz a bola: um pouco à frente, na direção em que olha. */
 export function footPoint(player: PlayerState): Vec3 {
+  const reach = PLAYER.footReach * (player.sprinting && player.hasBall ? 1.4 : 1);
   return vec3(
-    player.position.x + Math.sin(player.facing) * PLAYER.footReach,
+    player.position.x + Math.sin(player.facing) * reach,
     BALL.radius,
-    player.position.z + Math.cos(player.facing) * PLAYER.footReach,
+    player.position.z + Math.cos(player.facing) * reach,
   );
 }
 
@@ -58,6 +74,7 @@ export function stepPlayer(
   events: PlayerEvent[],
 ): void {
   updateKickButton(player, intent, h, events);
+  updatePassButton(player, intent, events);
   move(player, intent, h);
   if (player.kickTime !== null) updateKick(player, intent, ball, h, events);
   player.controlCooldown = Math.max(0, player.controlCooldown - h);
@@ -83,9 +100,22 @@ function updateKickButton(player: PlayerState, intent: PlayerIntent, h: number, 
   }
 }
 
+/** Passe: um toque, sai na hora, rasteiro, no ponto que o modo de jogo escolheu. */
+function updatePassButton(player: PlayerState, intent: PlayerIntent, events: PlayerEvent[]): void {
+  const pressed = intent.pass !== null && !player.wasPassHeld;
+  player.wasPassHeld = intent.pass !== null;
+  if (!pressed || !intent.pass || !intent.passTarget || player.kickTime !== null || player.charge !== null) return;
+  player.passTarget = { ...intent.passTarget, style: intent.pass };
+  player.kickPower = 0;
+  player.kickTime = 0;
+  events.push({ type: "kickStart", power: 0 });
+}
+
 function move(player: PlayerState, intent: PlayerIntent, h: number): void {
   const amount = Math.min(1, Math.hypot(intent.move.x, intent.move.z));
   let topSpeed = player.hasBall ? PLAYER.dribbleSpeed : PLAYER.maxSpeed;
+  player.sprinting = intent.sprint && Math.hypot(intent.move.x, intent.move.z) > 0.3;
+  if (player.sprinting) topSpeed *= PLAYER.sprintBoost;
   if (player.kickTime !== null) topSpeed *= 0.3; // quase para para chutar
   else if (player.charge !== null) topSpeed *= 0.85;
 
@@ -138,11 +168,39 @@ function updateKick(player: PlayerState, intent: PlayerIntent, ball: BallState, 
   player.kickTime = now >= KICK.duration ? null : now;
   if (before >= KICK.windup || now < KICK.windup) return;
 
-  // Momento do toque: o chute vai para onde o direcional aponta (ou para a frente).
-  const aim = Math.hypot(intent.move.x, intent.move.z) > 0.2 ? Math.atan2(intent.move.x, intent.move.z) : player.facing;
-  player.facing = aim;
+  // Momento do toque: o chute vai para onde o direcional aponta (ou para a frente);
+  // o passe, para o colega.
+  const pass = player.passTarget;
+  player.passTarget = null;
+  const aim = pass
+    ? Math.atan2(pass.x - ball.position.x, pass.z - ball.position.z)
+    : Math.hypot(intent.move.x, intent.move.z) > 0.2
+      ? Math.atan2(intent.move.x, intent.move.z)
+      : player.facing;
+  // O alcance é medido antes de virar o corpo: chutar/passar de lado também pega a bola.
   const foot = footPoint(player);
+  player.facing = aim;
   if (ball.held || groundDistance(foot, ball.position) > KICK.reach || ball.position.y > 0.9) return;
+
+  if (pass) {
+    const distance = Math.hypot(pass.x - ball.position.x, pass.z - ball.position.z);
+    let speed: number;
+    if (pass.style === "alto") {
+      // Por cima: velocidade no chão pela distância e subida para cair no ponto.
+      speed = clamp(7 + distance * 0.35, 9, 17);
+      const time = distance / speed;
+      ball.velocity = vec3(Math.sin(aim) * speed, 0.5 * BALL.gravity * time * 1.08, Math.cos(aim) * speed);
+    } else {
+      // Rasteiro, mais forte quanto mais longe (a grama freia a bola no caminho).
+      speed = clamp(3 + distance * 0.9, 6, 15);
+      ball.velocity = vec3(Math.sin(aim) * speed, 0.6, Math.cos(aim) * speed);
+    }
+    ball.position.y = Math.max(ball.position.y, BALL.radius + 0.01);
+    player.hasBall = false;
+    player.controlCooldown = KICK.controlCooldown;
+    events.push({ type: "kickContact", power: 0, speed, pass: true });
+    return;
+  }
 
   const power = player.kickPower;
   const speed = KICK.minSpeed + (KICK.maxSpeed - KICK.minSpeed) * power;
@@ -163,13 +221,15 @@ function dribble(player: PlayerState, ball: BallState, h: number): void {
   const foot = footPoint(player);
   const relativeSpeed = Math.hypot(ball.velocity.x - player.velocity.x, ball.velocity.z - player.velocity.z);
   const canControl =
+    !player.blocked &&
     player.controlCooldown === 0 &&
     !ball.held &&
-    player.kickTime === null &&
+    // Até o pé tocar (windup), a bola continua no pé; senão ela escapa antes do chute.
+    (player.kickTime === null || player.kickTime < KICK.windup) &&
     ball.inGoal === 0 &&
     ball.position.y < DRIBBLE.maxHeight &&
     groundDistance(foot, ball.position) < DRIBBLE.controlRadius &&
-    relativeSpeed < DRIBBLE.maxRelativeSpeed;
+    relativeSpeed < (player.receiving ? DRIBBLE.receiveSpeed : DRIBBLE.maxRelativeSpeed);
 
   player.hasBall = canControl;
   if (!canControl) return;

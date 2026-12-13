@@ -5,9 +5,10 @@ export interface PlayerChoice {
   player: PlayerRecord;
 }
 
-export type ModeId = "treino" | "penaltis" | "disputa";
+export type ModeId = "partida" | "treino" | "penaltis" | "disputa";
 
 const MODES: Array<{ id: ModeId; label: string; href: string }> = [
+  { id: "partida", label: "🏟️ Partida 2 × 2", href: "./campo.html?modo=partida" },
   { id: "treino", label: "⚽ Gols × Defesas", href: "./campo.html" },
   { id: "penaltis", label: "🥅 Pênaltis (5 cobranças)", href: "./campo.html?modo=penaltis" },
   { id: "disputa", label: "🏆 Disputa de pênaltis", href: "./campo.html?modo=disputa" },
@@ -15,7 +16,7 @@ const MODES: Array<{ id: ModeId; label: string; href: string }> = [
 
 export function readMode(): ModeId {
   const mode = new URLSearchParams(window.location.search).get("modo");
-  return mode === "penaltis" || mode === "disputa" ? mode : "treino";
+  return mode === "penaltis" || mode === "disputa" || mode === "partida" ? mode : "treino";
 }
 
 /** As peças fixas da tela do campo: barra de cima, faixa grande e barra de força. */

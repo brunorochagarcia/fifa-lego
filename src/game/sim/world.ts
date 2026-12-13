@@ -1,11 +1,18 @@
 import type { BallEvent, BallState } from "./Ball";
 import type { KeeperEvent, KeeperState } from "./Goalkeeper";
+import type { MatchEvent } from "./Match";
 import type { PenaltyEvent } from "./Penalty";
 import type { PlayerEvent, PlayerState } from "./Player";
 import { copy, type Vec3 } from "./vec";
 
 /** Tudo o que pode acontecer num passo, em qualquer modo de jogo. */
-export type GameEvent = BallEvent | PlayerEvent | KeeperEvent | PenaltyEvent | { type: "reset" };
+export type GameEvent = BallEvent | PlayerEvent | KeeperEvent | PenaltyEvent | MatchEvent | { type: "reset" };
+
+/** Onde estava e para onde olhava (no passo anterior), para desenhar entre dois passos. */
+export interface Pose {
+  position: Vec3;
+  facing: number;
+}
 
 /** Fotografia das posições no passo anterior, para desenhar entre dois passos. */
 export interface Snapshot {

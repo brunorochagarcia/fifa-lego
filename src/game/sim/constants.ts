@@ -57,6 +57,8 @@ export const PLAYER = {
   radius: 0.32,
   maxSpeed: 6.5,
   dribbleSpeed: 5.6,
+  /** Segurando "correr": quanto mais rápido (com bola, ela vai mais solta). */
+  sprintBoost: 1.25,
   acceleration: 30,
   turnRate: 12,
   /** Com a bola no pé, vira um pouco mais devagar (para a bola acompanhar). */
@@ -85,6 +87,8 @@ export const DRIBBLE = {
   maxHeight: 0.45,
   /** Bola chegando mais rápido que isso (em relação ao jogador) quica no corpo. */
   maxRelativeSpeed: 7,
+  /** Quem está esperando um passe domina bolas até esta velocidade. */
+  receiveSpeed: 20,
   /** Força com que o pé "puxa" a bola para o lugar dela. */
   pull: 12,
   grip: 25,

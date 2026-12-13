@@ -5,7 +5,8 @@ import { RubberAnimator } from "../../animation/RubberAnimator";
 import { BlockFigure } from "../../character/BlockFigure";
 import type { CharacterSpec } from "../../character/spec";
 import { PLAYER } from "../sim/constants";
-import type { GameEvent, World } from "../sim/world";
+import type { KeeperState } from "../sim/Goalkeeper";
+import type { GameEvent, Pose } from "../sim/world";
 import { angleDelta, lerp } from "../sim/vec";
 import { createMarker } from "./PlayerView";
 
@@ -35,14 +36,14 @@ export class KeeperView {
     this.marker.setEnabled(visible);
   }
 
-  handle(events: readonly GameEvent[], sandbox: World): void {
+  handle(events: readonly GameEvent[], keeper: KeeperState, who?: string): void {
     for (const event of events) {
-      if (event.type === "keeperDive") {
+      if (event.type === "keeperDive" && event.who === who) {
         // A direita do boneco, no campo, é (cos f, −sen f): compara com o lado do mergulho.
-        const towardHisRight = -Math.sin(sandbox.keeper.facing) * event.dir > 0;
+        const towardHisRight = -Math.sin(keeper.facing) * event.dir > 0;
         this.animator.play(towardHisRight ? "diveRight" : "diveLeft");
       }
-      if (event.type === "keeperThrow") {
+      if (event.type === "keeperThrow" && event.who === who) {
         this.animator.play("keeperReady");
         this.animator.react({ armA: 14, armB: 14, torsoLean: 3 }); // braços lançam a bola
       }
@@ -50,12 +51,11 @@ export class KeeperView {
     }
   }
 
-  sync(sandbox: World, dt: number): void {
-    const { keeper, previous, alpha } = sandbox;
-    const x = lerp(previous.keeper.x, keeper.position.x, alpha);
-    const z = lerp(previous.keeper.z, keeper.position.z, alpha);
+  sync(keeper: KeeperState, before: Pose, alpha: number, dt: number): void {
+    const x = lerp(before.position.x, keeper.position.x, alpha);
+    const z = lerp(before.position.z, keeper.position.z, alpha);
     this.figure.root.position.set(x, 0, z);
-    this.figure.root.rotation.y = previous.keeperFacing + angleDelta(previous.keeperFacing, keeper.facing) * alpha;
+    this.figure.root.rotation.y = before.facing + angleDelta(before.facing, keeper.facing) * alpha;
     this.marker.position.set(x, 0, z);
     this.marker.rotation.y = this.figure.root.rotation.y;
 

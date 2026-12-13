@@ -35,13 +35,33 @@ export function buildLineup(roster: RosterService, chosen: PlayerRecord | null):
     };
   };
   const user = side(userTeam);
-  const rival = side(rivalTeam);
-  // Só um time salvo: ele joga contra ele mesmo, mas o placar precisa de dois nomes.
-  if (rivalTeam === userTeam) rival.team = "Rival";
-  return {
-    user: { ...user, player: chosen?.spec ?? user.shooters[0] },
-    rival,
-  };
+  // Só um time salvo: entra um time "Rival" padrão (vermelho), até vocês montarem o segundo.
+  const rival = rivalTeam && rivalTeam !== userTeam ? side(rivalTeam) : defaultRival();
+  const player = chosen?.spec ?? user.shooters[0];
+  // Na partida, você começa com o escolhido e o colega é o próximo jogador de linha.
+  user.shooters = [player, ...user.shooters.filter((spec) => spec !== player)];
+  return { user: { ...user, player }, rival };
+}
+
+const RIVAL_KIT = { primary: "#d62828", secondary: "#ffffff" };
+
+function defaultRival(): Side {
+  const names: Array<[string, number, CharacterSpec["hair"]["style"], string]> = [
+    ["RIVAL", 9, "curto", "#1b1b1b"],
+    ["ZAGA", 4, "moicano", "#8b5a2b"],
+    ["MEIA", 8, "cacheado", "#4a2c17"],
+  ];
+  const shooters = names.map(([name, number, style, color]) => {
+    const spec = structuredClone(DEFAULT_CHARACTER);
+    spec.name = name;
+    spec.number = number;
+    spec.hair = { style, color };
+    spec.shirt = { ...RIVAL_KIT, sleeves: "curta" };
+    spec.shortsColor = "#ffffff";
+    spec.socksColor = RIVAL_KIT.primary;
+    return spec;
+  });
+  return { team: "Rival", keeper: defaultKeeper(), shooters };
 }
 
 function defaultKeeper(): CharacterSpec {

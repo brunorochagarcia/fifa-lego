@@ -3,6 +3,7 @@ import type { Lineup } from "../lineup";
 import { PenaltyShootout, SHOTS_PER_SIDE, type PenaltyFormat, type PenaltyKick, type ShotResult, type Turn } from "../sim/Penalty";
 import { AimView } from "../view/AimView";
 import { PenaltyCamera } from "../view/PenaltyCamera";
+import { SoloViews } from "../view/SoloViews";
 import type { GameMode, ModeContext } from "./mode";
 
 const HELP: Record<Turn, string> = {
@@ -12,8 +13,10 @@ const HELP: Record<Turn, string> = {
 
 /** Pênaltis: "treino" (você bate 5) ou "disputa" (5 para cada lado, alternando). */
 export function createPenalties(ctx: ModeContext, format: PenaltyFormat): GameMode {
-  const { scene, hud, playerView, keeperView, lineup } = ctx;
+  const { scene, shadows, hud, lineup } = ctx;
   const shootout = new PenaltyShootout(format);
+  const views = new SoloViews(scene, shadows);
+  const { player: playerView, keeper: keeperView } = views;
   const camera = new PenaltyCamera(scene);
   const aimView = new AimView(scene);
   const board = new Scoreboard(hud.top, format, lineup);
@@ -36,12 +39,15 @@ export function createPenalties(ctx: ModeContext, format: PenaltyFormat): GameMo
   }
 
   return {
-    world: shootout,
     camera: camera.camera,
+    usesPass: false,
+    charging: () => (shootout.player.charge === null ? null : { position: shootout.player.position, charge: shootout.player.charge }),
     groundForward: camera.groundForward,
     focusPoint: camera.focusPoint,
     update: (dt, intent) => shootout.update(dt, intent),
-    present(events, _dt, aspect) {
+    present(events, dt, aspect) {
+      views.handle(events, shootout);
+      views.sync(shootout, dt);
       for (const event of events) {
         if (event.type === "penaltySetup") {
           if (event.turn === "shoot" && event.number === 1 && shootout.kicks.length === 0) {

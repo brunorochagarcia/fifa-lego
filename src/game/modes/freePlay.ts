@@ -1,14 +1,17 @@
+import type { CharacterSpec } from "../../character/spec";
 import { el } from "../hud";
 import { Sandbox } from "../sim/Sandbox";
 import { BroadcastCamera } from "../view/BroadcastCamera";
+import { SoloViews } from "../view/SoloViews";
 import type { GameMode, ModeContext } from "./mode";
 
 /** Treino livre (M1): você, a bola e o goleiro da IA, com a câmera da TV. */
-export function createFreePlay({ scene, hud, playerView, keeperView, lineup }: ModeContext): GameMode {
+export function createFreePlay({ scene, shadows, hud, lineup }: ModeContext): GameMode & { setPlayer(spec: CharacterSpec): void } {
   const sandbox = new Sandbox();
   const broadcast = new BroadcastCamera(scene);
-  playerView.setSpec(lineup.user.player);
-  keeperView.setSpec(lineup.rival.keeper);
+  const views = new SoloViews(scene, shadows);
+  views.player.setSpec(lineup.user.player);
+  views.keeper.setSpec(lineup.rival.keeper);
   broadcast.snapTo(sandbox.ball.position.x);
   hud.setHelp("Setas ou WASD: correr · Espaço: segure e solte para chutar");
   const score = createScore(hud.top);
@@ -17,14 +20,18 @@ export function createFreePlay({ scene, hud, playerView, keeperView, lineup }: M
   if (import.meta.env.DEV) Object.assign(window, { fifaSandbox: sandbox });
 
   return {
-    world: sandbox,
     camera: broadcast.camera,
+    usesPass: false,
+    setPlayer: (spec) => views.player.setSpec(spec),
+    charging: () => (sandbox.player.charge === null ? null : { position: sandbox.player.position, charge: sandbox.player.charge }),
     get groundForward() {
       return broadcast.groundForward;
     },
     focusPoint: broadcast.focusPoint,
     update: (dt, intent) => sandbox.update(dt, intent),
     present(events, dt) {
+      views.handle(events, sandbox);
+      views.sync(sandbox, dt);
       for (const event of events) {
         if (event.type === "goal") hud.showBanner("GOOOL!", null);
         if (event.type === "keeperCatch") hud.showBanner("DEFESA!", 1300);

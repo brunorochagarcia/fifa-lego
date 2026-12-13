@@ -8,7 +8,8 @@ import { RubberAnimator } from "../../animation/RubberAnimator";
 import { BlockFigure } from "../../character/BlockFigure";
 import type { CharacterSpec } from "../../character/spec";
 import { PLAYER } from "../sim/constants";
-import type { GameEvent, World } from "../sim/world";
+import type { PlayerState } from "../sim/Player";
+import type { GameEvent, Pose } from "../sim/world";
 import { angleDelta, lerp } from "../sim/vec";
 
 /** O boneco foi desenhado com ~2,3 de altura; no campo ele tem 1,7 m. */
@@ -42,20 +43,23 @@ export class PlayerView {
     this.marker.setEnabled(visible);
   }
 
-  handle(events: readonly GameEvent[]): void {
+  /** `who`: na partida, só reage aos eventos deste jogador. */
+  handle(events: readonly GameEvent[], who?: string): void {
     for (const event of events) {
-      if (event.type === "kickStart") this.animator.play("kick", KICK_ANIMATION_RATE);
-      if (event.type === "goal") this.animator.play("celebrate");
+      if (event.type === "kickStart" && event.who === who) this.animator.play("kick", KICK_ANIMATION_RATE);
       if (event.type === "reset") this.animator.play("idle");
     }
   }
 
+  celebrate(): void {
+    this.animator.play("celebrate");
+  }
+
   /** Posição entre o passo anterior e o atual (alpha), para não "tremer" em telas de 120 Hz. */
-  sync(sandbox: World, dt: number): void {
-    const { player, previous, alpha } = sandbox;
-    const x = lerp(previous.player.x, player.position.x, alpha);
-    const z = lerp(previous.player.z, player.position.z, alpha);
-    const facing = previous.facing + angleDelta(previous.facing, player.facing) * alpha;
+  sync(player: PlayerState, before: Pose, alpha: number, dt: number): void {
+    const x = lerp(before.position.x, player.position.x, alpha);
+    const z = lerp(before.position.z, player.position.z, alpha);
+    const facing = before.facing + angleDelta(before.facing, player.facing) * alpha;
 
     this.figure.root.position.set(x, 0, z);
     this.figure.root.rotation.y = facing;

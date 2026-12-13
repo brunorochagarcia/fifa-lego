@@ -2,12 +2,13 @@ import type { BallState, Side } from "./Ball";
 import { BALL, GOAL, KEEPER, PITCH } from "./constants";
 import { angleDelta, clamp, vec3, type Vec3 } from "./vec";
 
+/** `who` diz qual goleiro (na partida há dois). */
 export type KeeperEvent =
   /** `dir` é a direção no campo (+1 = para +z). */
-  | { type: "keeperDive"; dir: 1 | -1 }
-  | { type: "keeperCatch"; speed: number }
-  | { type: "keeperParry"; speed: number }
-  | { type: "keeperThrow" };
+  | { type: "keeperDive"; dir: 1 | -1; who?: string }
+  | { type: "keeperCatch"; speed: number; who?: string }
+  | { type: "keeperParry"; speed: number; who?: string }
+  | { type: "keeperThrow"; who?: string };
 
 type Mode = "ready" | "diving" | "down" | "recovering";
 

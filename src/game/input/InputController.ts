@@ -1,4 +1,4 @@
-import type { PlayerIntent } from "../sim/intent";
+import type { PassStyle, PlayerIntent } from "../sim/intent";
 
 /** Direcional na tela: x para a direita, y para cima, tamanho até 1. */
 interface ScreenStick {
@@ -8,7 +8,11 @@ interface ScreenStick {
 
 const JOYSTICK_RADIUS = 60; // px
 const GAMEPAD_DEADZONE = 0.2;
-const KICK_KEYS = new Set(["Space", "KeyJ", "KeyK"]);
+const KICK_KEYS = new Set(["Space", "KeyK"]);
+const PASS_KEYS: Record<string, PassStyle> = { KeyJ: "rasteiro", KeyI: "enfiada", KeyL: "alto" };
+const SPRINT_KEYS = new Set(["ShiftLeft", "ShiftRight"]);
+/** Xbox: A passe, Y enfiada, X cruzamento, B chute, RB/RT correr. */
+const PAD = { pass: 0, kick: 1, lofted: 2, through: 3, sprint: [5, 7] } as const;
 const DIRECTION_KEYS: Record<string, [number, number]> = {
   ArrowUp: [0, 1],
   KeyW: [0, 1],
@@ -29,10 +33,11 @@ export class InputController {
   private readonly keys = new Set<string>();
   private touchStick: ScreenStick = { x: 0, y: 0 };
   private touchKick = false;
+  private touchPass = false;
 
   constructor(hud: HTMLElement) {
     window.addEventListener("keydown", (event) => {
-      if (event.code in DIRECTION_KEYS || KICK_KEYS.has(event.code)) event.preventDefault();
+      if (event.code in DIRECTION_KEYS || KICK_KEYS.has(event.code) || event.code in PASS_KEYS) event.preventDefault();
       this.keys.add(event.code);
     });
     window.addEventListener("keyup", (event) => this.keys.delete(event.code));
@@ -44,7 +49,9 @@ export class InputController {
   /** Lê tudo e devolve a intenção, já no chão do campo. */
   read(cameraForward: { x: number; z: number }): PlayerIntent {
     const stick = strongest([this.keyboardStick(), this.touchStick, this.gamepadStick()]);
-    const kick = this.touchKick || [...KICK_KEYS].some((k) => this.keys.has(k)) || this.gamepadKick();
+    const kick = this.touchKick || [...KICK_KEYS].some((k) => this.keys.has(k)) || this.gamepadButton(PAD.kick);
+    const sprint = [...SPRINT_KEYS].some((k) => this.keys.has(k)) || this.gamepadButton(...PAD.sprint);
+    const pass = this.readPass();
 
     // Frente da câmera achatada no chão; a direita é ela girada 90°.
     const length = Math.hypot(cameraForward.x, cameraForward.z) || 1;
@@ -53,7 +60,18 @@ export class InputController {
     return {
       move: { x: stick.x * fz + stick.y * fx, z: -stick.x * fx + stick.y * fz },
       kick,
+      pass,
+      sprint,
     };
+  }
+
+  private readPass(): PassStyle | null {
+    if (this.touchPass) return "rasteiro";
+    for (const [code, style] of Object.entries(PASS_KEYS)) if (this.keys.has(code)) return style;
+    if (this.gamepadButton(PAD.through)) return "enfiada";
+    if (this.gamepadButton(PAD.lofted)) return "alto";
+    if (this.gamepadButton(PAD.pass)) return "rasteiro";
+    return null;
   }
 
   private keyboardStick(): ScreenStick {
@@ -80,10 +98,31 @@ export class InputController {
     return { x: (x / length) * scaled, y: (y / length) * scaled };
   }
 
-  /** Botões A ou B do controle (no Xbox, os de passe e chute). */
-  private gamepadKick(): boolean {
+  private gamepadButton(...indices: number[]): boolean {
     const pad = firstGamepad();
-    return Boolean(pad?.buttons[0]?.pressed || pad?.buttons[1]?.pressed);
+    return indices.some((i) => Boolean(pad?.buttons[i]?.pressed));
+  }
+
+  /** Botão de passe na tela (só nos modos que têm passe). */
+  addPassButton(hud: HTMLElement): void {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "kick-button pass-button";
+    button.textContent = "👟";
+    button.setAttribute("aria-label", "Passar para o colega");
+    hud.append(button);
+    button.addEventListener("pointerdown", (event) => {
+      button.setPointerCapture(event.pointerId);
+      this.touchPass = true;
+      button.classList.add("is-pressed");
+    });
+    const release = (): void => {
+      this.touchPass = false;
+      button.classList.remove("is-pressed");
+    };
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("contextmenu", (event) => event.preventDefault());
   }
 
   /**

@@ -5,7 +5,8 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import type { Scene } from "@babylonjs/core/scene";
 import { createBallMaterial } from "../../scene/ballMaterial";
 import { BALL } from "../sim/constants";
-import type { World } from "../sim/world";
+import type { BallState } from "../sim/Ball";
+import type { Vec3 } from "../sim/vec";
 import { lerp } from "../sim/vec";
 
 /** A bola na tela: segue a simulação e gira conforme anda (rolar de verdade). */
@@ -21,12 +22,11 @@ export class BallView {
     shadows.addShadowCaster(this.mesh, false);
   }
 
-  sync(sandbox: World): void {
-    const { previous, alpha, ball } = sandbox;
+  sync(ball: BallState, before: Vec3, alpha: number): void {
     const position = new Vector3(
-      lerp(previous.ball.x, ball.position.x, alpha),
-      lerp(previous.ball.y, ball.position.y, alpha),
-      lerp(previous.ball.z, ball.position.z, alpha),
+      lerp(before.x, ball.position.x, alpha),
+      lerp(before.y, ball.position.y, alpha),
+      lerp(before.z, ball.position.z, alpha),
     );
 
     // Rolar: gira em torno do eixo deitado, perpendicular ao movimento.
