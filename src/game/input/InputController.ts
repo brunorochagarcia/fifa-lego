@@ -138,6 +138,8 @@ export class InputController {
   addActionButtons(hud: HTMLElement): void {
     const pad = div("action-pad");
     hud.append(pad);
+    // Botões na esquerda (como Q W E / A S D); o direcional do toque vai para a direita.
+    hud.querySelector(".joystick-zone")?.classList.add("is-right");
     // O chute entra no painel, do mesmo tamanho dos outros.
     const kick = this.buttons.get("kick");
     if (kick) {
@@ -168,7 +170,7 @@ export class InputController {
 
   /**
    * Joystick flutuante: aparece onde o dedo encosta na metade esquerda da
-   * tela, então funciona para mãos de qualquer tamanho.
+   * tela (na partida, na direita), então funciona para mãos de qualquer tamanho.
    */
   private createJoystick(hud: HTMLElement): void {
     const zone = div("joystick-zone");

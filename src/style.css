@@ -566,13 +566,14 @@ select.text-input,
 /* Botões de ação (partida): em volta do chute, cada um com a tecla do PC. */
 .action-pad {
   position: absolute;
-  right: calc(24px + env(safe-area-inset-right));
+  left: calc(24px + env(safe-area-inset-left));
   bottom: calc(24px + env(safe-area-inset-bottom));
   display: grid;
   grid-template-columns: repeat(3, 76px);
+  /* Igual ao teclado: Q W E em cima, A S D embaixo (um pouco para a direita). */
   grid-template-areas:
-    "sprint alto enfiada"
-    "tackle rasteiro kick";
+    "tackle enfiada sprint"
+    "alto rasteiro kick";
   gap: 8px;
   pointer-events: none;
 }
@@ -621,6 +622,19 @@ select.text-input,
 .action-sprint { grid-area: sprint; }
 .action-kick { grid-area: kick; background: var(--accent); }
 
+/* Fileira de baixo deslocada, como as teclas A S D em relação a Q W E. */
+.action-alto,
+.action-rasteiro,
+.action-kick {
+  margin-left: 24px;
+}
+
+/* Na partida o direcional do toque vai para a direita (como as setas no teclado). */
+.joystick-zone.is-right {
+  left: auto;
+  right: 0;
+}
+
 .key-badge {
   position: absolute;
   top: -8px;
@@ -639,7 +653,7 @@ select.text-input,
 
 @media (max-width: 700px) {
   .action-pad {
-    right: calc(14px + env(safe-area-inset-right));
+    left: calc(14px + env(safe-area-inset-left));
     grid-template-columns: repeat(3, 60px);
     gap: 6px;
   }
@@ -651,6 +665,12 @@ select.text-input,
 
   .action-icon {
     font-size: 1.3rem;
+  }
+
+  .action-alto,
+  .action-rasteiro,
+  .action-kick {
+    margin-left: 18px;
   }
 
   .action-label {

@@ -2,7 +2,7 @@
  * Dificuldade da partida: o que muda é só o time da IA (e o quanto é fácil
  * tomar a bola dela). A física é a mesma nos três níveis.
  */
-export type DifficultyId = "facil" | "normal" | "dificil";
+export type DifficultyId = "muitoFacil" | "facil" | "normal" | "dificil";
 
 export interface Difficulty {
   id: DifficultyId;
@@ -22,6 +22,18 @@ export interface Difficulty {
 }
 
 export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
+  /** Para começar: o rival anda devagar, quase não chuta no gol e nunca dá carrinho. */
+  muitoFacil: {
+    id: "muitoFacil",
+    label: "🧸 Muito fácil",
+    rivalPace: 0.68,
+    userStealTime: 0.15,
+    rivalStealTime: 1.1,
+    aimError: 4.5,
+    shotRange: 10,
+    tackleChance: 0,
+    slideShatterChance: 1,
+  },
   facil: {
     id: "facil",
     label: "😊 Fácil",
