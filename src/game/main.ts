@@ -56,7 +56,7 @@ async function main(): Promise<void> {
   if (modeId === "treino") mode = freePlay = createFreePlay(context);
   else if (modeId === "partida") mode = createMatch(context);
   else mode = createPenalties(context, modeId === "penaltis" ? "treino" : "disputa");
-  if (mode.usesPass) input.addPassButton(hudRoot);
+  if (mode.usesPass) input.addActionButtons(hudRoot);
   scene.activeCamera = mode.camera;
 
   scene.executeWhenReady(markReady);

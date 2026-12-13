@@ -11,12 +11,12 @@ const GAMEPAD_DEADZONE = 0.2;
 /**
  * Teclado "estilo console no PC": a mão direita corre nas setas e a
  * esquerda faz tudo com a bola, sem sair do lugar:
- *   W enfiada · A cruzamento · S passe · D chute · Q carrinho · Shift/E correr.
+ *   W enfiada · A cruzamento · S passe · D chute · Q carrinho · E correr.
  * Espaço também chuta (era o chute antigo, e é o que os pênaltis usam).
  */
 const KICK_KEYS = new Set(["KeyD", "Space"]);
 const PASS_KEYS: Record<string, PassStyle> = { KeyS: "rasteiro", KeyW: "enfiada", KeyA: "alto" };
-const SPRINT_KEYS = new Set(["ShiftLeft", "ShiftRight", "KeyE"]);
+const SPRINT_KEYS = new Set(["KeyE"]);
 const TACKLE_KEYS = new Set(["KeyQ"]);
 /** Xbox: A passe, Y enfiada, X cruzamento, B chute (sem a bola, carrinho), LB carrinho, RB/RT correr. */
 const PAD = { pass: 0, kick: 1, lofted: 2, through: 3, tackle: 4, sprint: [5, 7] } as const;
@@ -26,7 +26,22 @@ const DIRECTION_KEYS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
 };
-const GAME_KEYS = new Set([...Object.keys(DIRECTION_KEYS), ...KICK_KEYS, ...Object.keys(PASS_KEYS), ...TACKLE_KEYS]);
+/** Botões de ação na tela: cada um mostra a tecla e acende quando ela é apertada. */
+type Action = "kick" | PassStyle | "tackle" | "sprint";
+const ACTION_BUTTONS: Array<{ action: Exclude<Action, "kick">; icon: string; label: string; key: string }> = [
+  { action: "rasteiro", icon: "👟", label: "Passe", key: "S" },
+  { action: "enfiada", icon: "🎯", label: "Enfiada", key: "W" },
+  { action: "alto", icon: "🌈", label: "Cruzar", key: "A" },
+  { action: "tackle", icon: "🛷", label: "Carrinho", key: "Q" },
+  { action: "sprint", icon: "⚡", label: "Correr", key: "E" },
+];
+const GAME_KEYS = new Set([
+  ...Object.keys(DIRECTION_KEYS),
+  ...KICK_KEYS,
+  ...Object.keys(PASS_KEYS),
+  ...TACKLE_KEYS,
+  ...SPRINT_KEYS,
+]);
 
 /**
  * Junta teclado, controle de videogame e toque (joystick + botão) numa
@@ -37,7 +52,10 @@ export class InputController {
   private readonly keys = new Set<string>();
   private touchStick: ScreenStick = { x: 0, y: 0 };
   private touchKick = false;
-  private touchPass = false;
+  private touchPass: PassStyle | null = null;
+  private touchTackle = false;
+  private touchSprint = false;
+  private readonly buttons = new Map<Action, HTMLElement>();
 
   constructor(hud: HTMLElement) {
     window.addEventListener("keydown", (event) => {
@@ -54,9 +72,12 @@ export class InputController {
   read(cameraForward: { x: number; z: number }): PlayerIntent {
     const stick = strongest([this.keyboardStick(), this.touchStick, this.gamepadStick()]);
     const kick = this.touchKick || [...KICK_KEYS].some((k) => this.keys.has(k)) || this.gamepadButton(PAD.kick);
-    const sprint = [...SPRINT_KEYS].some((k) => this.keys.has(k)) || this.gamepadButton(...PAD.sprint);
+    const sprint =
+      this.touchSprint || [...SPRINT_KEYS].some((k) => this.keys.has(k)) || this.gamepadButton(...PAD.sprint);
     const pass = this.readPass();
-    const tackle = [...TACKLE_KEYS].some((k) => this.keys.has(k)) || this.gamepadButton(PAD.tackle);
+    const tackle =
+      this.touchTackle || [...TACKLE_KEYS].some((k) => this.keys.has(k)) || this.gamepadButton(PAD.tackle);
+    this.light({ kick, sprint, tackle, rasteiro: pass === "rasteiro", enfiada: pass === "enfiada", alto: pass === "alto" });
 
     // Frente da câmera achatada no chão; a direita é ela girada 90°.
     const length = Math.hypot(cameraForward.x, cameraForward.z) || 1;
@@ -72,7 +93,7 @@ export class InputController {
   }
 
   private readPass(): PassStyle | null {
-    if (this.touchPass) return "rasteiro";
+    if (this.touchPass) return this.touchPass;
     for (const [code, style] of Object.entries(PASS_KEYS)) if (this.keys.has(code)) return style;
     if (this.gamepadButton(PAD.through)) return "enfiada";
     if (this.gamepadButton(PAD.lofted)) return "alto";
@@ -109,26 +130,40 @@ export class InputController {
     return indices.some((i) => Boolean(pad?.buttons[i]?.pressed));
   }
 
-  /** Botão de passe na tela (só nos modos que têm passe). */
-  addPassButton(hud: HTMLElement): void {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "kick-button pass-button";
-    button.textContent = "👟";
-    button.setAttribute("aria-label", "Passar para o colega");
-    hud.append(button);
-    button.addEventListener("pointerdown", (event) => {
-      button.setPointerCapture(event.pointerId);
-      this.touchPass = true;
-      button.classList.add("is-pressed");
-    });
-    const release = (): void => {
-      this.touchPass = false;
-      button.classList.remove("is-pressed");
-    };
-    button.addEventListener("pointerup", release);
-    button.addEventListener("pointercancel", release);
-    button.addEventListener("contextmenu", (event) => event.preventDefault());
+  /**
+   * Botões de passe, enfiada, cruzamento, carrinho e correr na tela (só nos
+   * modos com passe). Servem para o toque no iPad e, no PC, de "cola": cada
+   * um mostra a tecla e acende quando ela é apertada.
+   */
+  addActionButtons(hud: HTMLElement): void {
+    const pad = div("action-pad");
+    hud.append(pad);
+    // O chute entra no painel, do mesmo tamanho dos outros.
+    const kick = this.buttons.get("kick");
+    if (kick) {
+      kick.className = "action-button action-kick";
+      kick.replaceChildren(...buttonFace("⚽", "Chute", "D"));
+      pad.append(kick);
+    }
+    for (const { action, icon, label, key } of ACTION_BUTTONS) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `action-button action-${action}`;
+      button.setAttribute("aria-label", `${label} (tecla ${key})`);
+      button.append(...buttonFace(icon, label, key));
+      pad.append(button);
+      this.buttons.set(action, button);
+      holdable(button, (down) => {
+        if (action === "tackle") this.touchTackle = down;
+        else if (action === "sprint") this.touchSprint = down;
+        else this.touchPass = down ? action : this.touchPass === action ? null : this.touchPass;
+      });
+    }
+  }
+
+  /** Acende o botão de cada ação apertada (pelo toque, teclado ou controle). */
+  private light(pressed: Record<Action, boolean>): void {
+    for (const [action, button] of this.buttons) button.classList.toggle("is-pressed", pressed[action]);
   }
 
   /**
@@ -188,20 +223,39 @@ export class InputController {
     button.textContent = "⚽";
     button.setAttribute("aria-label", "Chutar (segure para mais força)");
     hud.append(button);
-
-    button.addEventListener("pointerdown", (event) => {
-      button.setPointerCapture(event.pointerId);
-      this.touchKick = true;
-      button.classList.add("is-pressed");
-    });
-    const release = (): void => {
-      this.touchKick = false;
-      button.classList.remove("is-pressed");
-    };
-    button.addEventListener("pointerup", release);
-    button.addEventListener("pointercancel", release);
-    button.addEventListener("contextmenu", (event) => event.preventDefault());
+    this.buttons.set("kick", button);
+    holdable(button, (down) => (this.touchKick = down));
   }
+}
+
+/** Botão de segurar: avisa quando o dedo (ou o mouse) aperta e solta. */
+function holdable(button: HTMLElement, onChange: (down: boolean) => void): void {
+  button.addEventListener("pointerdown", (event) => {
+    button.setPointerCapture(event.pointerId);
+    onChange(true);
+  });
+  const release = (): void => onChange(false);
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointercancel", release);
+  button.addEventListener("contextmenu", (event) => event.preventDefault());
+}
+
+/** Ícone, nome e tecla de um botão de ação. */
+function buttonFace(icon: string, label: string, key: string): HTMLElement[] {
+  const iconNode = document.createElement("span");
+  iconNode.className = "action-icon";
+  iconNode.textContent = icon;
+  const labelNode = document.createElement("span");
+  labelNode.className = "action-label";
+  labelNode.textContent = label;
+  return [iconNode, labelNode, keyBadge(key)];
+}
+
+function keyBadge(key: string): HTMLElement {
+  const badge = document.createElement("kbd");
+  badge.className = "key-badge";
+  badge.textContent = key;
+  return badge;
 }
 
 function strongest(sticks: ScreenStick[]): ScreenStick {

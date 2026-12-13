@@ -3,6 +3,7 @@ import { DRIBBLE, GOAL, IMPACT, KEEPER, KICK, PITCH, PLAYER, SIM_STEP, SLIDE } f
 import { createKeeper, stepKeeper, type KeeperEvent, type KeeperState } from "./Goalkeeper";
 import { IDLE_INTENT, type PassStyle, type PlayerIntent } from "./intent";
 import { createPlayer, footPoint, stepPlayer, type PlayerEvent, type PlayerState } from "./Player";
+import { DIFFICULTIES, type Difficulty } from "./difficulty";
 import { createRandom } from "./random";
 import { clamp, copy, type Vec3 } from "./vec";
 import type { GameEvent, Pose } from "./world";
@@ -40,20 +41,15 @@ interface Brain {
 
 export const GOALS_TO_WIN = 5;
 const CELEBRATION_TIME = 3;
-/** O time da IA corre um pouco menos (para a disputa ser justa com uma criança). */
-const RIVAL_PACE = 0.88;
 /**
  * Dividida (sem carrinho): o pé do adversário perto da bola por um tempo
  * toma a bola. Você toma mais rápido que a IA (a disputa é com uma criança);
  * quem está no sprint perde mais fácil (a bola vai mais solta).
  */
-const STEAL = { radius: 0.8, userTime: 0.3, rivalTime: 0.55, sprintFactor: 0.7, lostCooldown: 0.6 };
+const STEAL = { radius: 0.8, sprintFactor: 0.7, lostCooldown: 0.6 };
 /** A IA dá carrinho a esta distância de quem está com a bola, de vez em quando. */
-const AI_TACKLE = { range: 2.2, chance: 0.012, cooldown: 4 };
+const AI_TACKLE = { range: 2.2, cooldown: 4 };
 const SWITCH_COOLDOWN = 0.6;
-/** A IA chuta a partir desta distância do gol (m) e erra a mira até esta largura (m). */
-const SHOT_RANGE = 14;
-const AI_AIM_ERROR = 2.4;
 
 /** Para que lado cada time ataca: você para a direita da tela (+x). */
 export const attackDir = (team: TeamId): 1 | -1 => (team === "user" ? 1 : -1);
@@ -73,6 +69,8 @@ export class Match {
   alpha = 0;
   /** Índice (em `players`) de quem você controla agora. */
   controlled = 0;
+  /** Nível da IA (pode mudar no meio da partida). */
+  difficulty: Difficulty = DIFFICULTIES.normal;
 
   private phaseTime = 0;
   private owner: Footballer | null = null;
@@ -262,7 +260,8 @@ export class Match {
         const time = reach(p) < STEAL.radius ? before + h : Math.max(0, before - h);
         this.contest.set(p.id, time);
         const needed =
-          (p.team === "user" ? STEAL.userTime : STEAL.rivalTime) * (owner.state.sprinting ? STEAL.sprintFactor : 1);
+          (p.team === "user" ? this.difficulty.userStealTime : this.difficulty.rivalStealTime) *
+          (owner.state.sprinting ? STEAL.sprintFactor : 1);
         if (time >= needed) {
           owner.state.controlCooldown = STEAL.lostCooldown;
           owner.state.hasBall = false;
@@ -349,7 +348,8 @@ export class Match {
   // ---------------------------------------------------------------- IA
 
   private aiIntent(p: Footballer): PlayerIntent {
-    const pace = p.team === "rival" ? RIVAL_PACE : 1;
+    // O time da IA corre um pouco menos (para a disputa ser justa com uma criança).
+    const pace = p.team === "rival" ? this.difficulty.rivalPace : 1;
     if (this.owner === p || p.state.charge !== null || p.state.kickTime !== null) return this.carrier(p, pace);
 
     const ball = this.ball.position;
@@ -396,11 +396,13 @@ export class Match {
     }
 
     const distance = Math.hypot(goalX - me.position.x, me.position.z);
-    if (distance < SHOT_RANGE && Math.abs(me.position.z) < 9) {
+    // O seu colega (IA) joga sempre no normal; a dificuldade muda só o rival.
+    const level = p.team === "rival" ? this.difficulty : DIFFICULTIES.normal;
+    if (distance < level.shotRange && Math.abs(me.position.z) < 9) {
       // Mira no canto longe do goleiro, mas a IA erra a mira (às vezes no meio, às vezes fora).
       const keeper = this.keepers.find((k) => k.team !== p.team)!.state;
       const corner = GOAL.halfWidth * (0.35 + 0.55 * this.random());
-      brain.aimZ = (keeper.position.z > 0 ? -corner : corner) + (this.random() - 0.5) * AI_AIM_ERROR;
+      brain.aimZ = (keeper.position.z > 0 ? -corner : corner) + (this.random() - 0.5) * level.aimError;
       brain.shotPower = clamp((distance - 4) / 14, 0.35, 0.85);
       return { ...IDLE_INTENT, move: this.toward(me.position, { x: goalX, z: brain.aimZ }), kick: true };
     }
@@ -441,7 +443,7 @@ export class Match {
     const dz = this.ball.position.z - me.position.z;
     const distance = Math.hypot(dx, dz);
     const facingBall = (Math.sin(me.facing) * dx + Math.cos(me.facing) * dz) / (distance || 1) > 0.8;
-    if (distance > AI_TACKLE.range || distance < 0.9 || !facingBall || this.random() > AI_TACKLE.chance) return false;
+    if (distance > AI_TACKLE.range || distance < 0.9 || !facingBall || this.random() > (p.team === "rival" ? this.difficulty : DIFFICULTIES.normal).tackleChance) return false;
     brain.tackleCooldown = AI_TACKLE.cooldown;
     return true;
   }
@@ -532,7 +534,10 @@ export class Match {
     if (victim && victim.state.downTime === 0) {
       // B é empurrado no sentido de n; A, no contrário.
       const pushOf = (p: Footballer) => (p === B ? n : { x: -n.x, z: -n.z });
-      const shatter = approach >= IMPACT.shatter;
+      // No Fácil, o seu carrinho quase sempre desmonta o rival (é o momento mais divertido).
+      const luckySlide =
+        sliding(hitter) && hitter.team === "user" && this.random() < this.difficulty.slideShatterChance;
+      const shatter = approach >= IMPACT.shatter || luckySlide;
       // De frente, os dois correndo: os dois desmontam.
       const headOn = shatter && !sliding(hitter) && aInto > 4 && bInto > 4;
       this.knockDown(victim, hitter, approach, shatter, pushOf(victim), events);

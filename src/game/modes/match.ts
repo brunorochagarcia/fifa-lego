@@ -1,4 +1,6 @@
 import { el } from "../hud";
+import { storage } from "../../storage";
+import { DIFFICULTIES, type DifficultyId } from "../sim/difficulty";
 import { GOALS_TO_WIN, Match, type TeamId } from "../sim/Match";
 import { BallView } from "../view/BallView";
 import { BroadcastCamera } from "../view/BroadcastCamera";
@@ -6,8 +8,10 @@ import { KeeperView } from "../view/KeeperView";
 import { PlayerView } from "../view/PlayerView";
 import type { GameMode, ModeContext } from "./mode";
 
+const DIFFICULTY_KEY = "fifa-lego:dificuldade";
+
 const HELP =
-  "Setas: correr · S: passe · W: enfiada · A: cruzamento · D: chute (segure) · Q ou D sem a bola: carrinho · Shift/E: correr mais";
+  "Setas: correr · S: passe · W: enfiada · A: cruzamento · D: chute (segure) · Q ou D sem a bola: carrinho · E: correr mais";
 
 /** Partida 2 × 2 (M2): você e um colega contra o time da IA; quem fizer 5 gols vence. */
 export function createMatch({ scene, shadows, hud, lineup }: ModeContext): GameMode {
@@ -30,6 +34,7 @@ export function createMatch({ scene, shadows, hud, lineup }: ModeContext): GameM
   });
 
   const score = createScore(hud.top, lineup.user.team, lineup.rival.team);
+  createDifficultySelect(hud.top, match);
   const endCard = createEndCard(hud.root, () => {
     endCard.hide();
     match.restart();
@@ -90,6 +95,31 @@ export function createMatch({ scene, shadows, hud, lineup }: ModeContext): GameM
       broadcast.update(dt, match.ball.position, match.ball.velocity, human.position);
     },
   };
+}
+
+/** Fácil / Normal / Difícil, ao lado do placar; muda na hora e fica guardado. */
+function createDifficultySelect(top: HTMLElement, match: Match): void {
+  const saved = storage.getItem(DIFFICULTY_KEY);
+  const initial: DifficultyId = saved && saved in DIFFICULTIES ? (saved as DifficultyId) : "normal";
+  match.difficulty = DIFFICULTIES[initial];
+
+  const select = document.createElement("select");
+  select.className = "hud-chip hud-select";
+  select.setAttribute("aria-label", "Dificuldade");
+  for (const level of Object.values(DIFFICULTIES)) {
+    select.append(new Option(level.label, level.id, false, level.id === initial));
+  }
+  select.addEventListener("change", () => {
+    const level = DIFFICULTIES[select.value as DifficultyId];
+    match.difficulty = level;
+    try {
+      storage.setItem(DIFFICULTY_KEY, level.id);
+    } catch {
+      // lembrar a escolha é só conveniência
+    }
+    select.blur(); // devolve o teclado para o jogo
+  });
+  top.append(select);
 }
 
 /** Placar no topo: SEU TIME 0 × 0 RIVAL (e até quanto vai). */

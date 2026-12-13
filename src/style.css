@@ -563,13 +563,99 @@ select.text-input,
   text-align: center;
 }
 
-.pass-button {
-  right: calc(150px + env(safe-area-inset-right));
-  bottom: calc(20px + env(safe-area-inset-bottom));
-  width: 84px;
-  height: 84px;
-  font-size: 2.3rem;
+/* Botões de ação (partida): em volta do chute, cada um com a tecla do PC. */
+.action-pad {
+  position: absolute;
+  right: calc(24px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: repeat(3, 76px);
+  grid-template-areas:
+    "sprint alto enfiada"
+    "tackle rasteiro kick";
+  gap: 8px;
+  pointer-events: none;
+}
+
+.action-button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
   background: #fff;
+  box-shadow: 0 5px 0 var(--ink);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  color: var(--ink);
+  padding: 0;
+}
+
+.action-button.is-pressed {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--ink);
+  background: var(--accent);
+}
+
+.action-icon {
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.action-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  margin-top: 2px;
+}
+
+.action-rasteiro { grid-area: rasteiro; }
+.action-enfiada { grid-area: enfiada; }
+.action-alto { grid-area: alto; }
+.action-tackle { grid-area: tackle; }
+.action-sprint { grid-area: sprint; }
+.action-kick { grid-area: kick; background: var(--accent); }
+
+.key-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: #fff;
+  font: 800 0.72rem/18px system-ui, sans-serif;
+  text-align: center;
+}
+
+
+@media (max-width: 700px) {
+  .action-pad {
+    right: calc(14px + env(safe-area-inset-right));
+    grid-template-columns: repeat(3, 60px);
+    gap: 6px;
+  }
+
+  .action-button {
+    width: 60px;
+    height: 60px;
+  }
+
+  .action-icon {
+    font-size: 1.3rem;
+  }
+
+  .action-label {
+    font-size: 0.5rem;
+  }
 }
 
 .match-goal-target {
